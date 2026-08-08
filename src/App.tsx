@@ -1,0 +1,371 @@
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
+import html2canvas from "html2canvas-pro";
+import jsPDF from "jspdf";
+import { LinhaItem } from "./components/TableComponents";
+import {
+  BlocoTotais,
+  Cabecalho,
+  Colunas,
+  InfoCliente,
+  Rodape,
+  TabelaHead,
+} from "./components/LayoutComponents";
+
+interface Item {
+  id: string;
+  descricao: string;
+  quantidade: number;
+  preco: number;
+}
+
+const PAGE_MAX_WIDTH = 750;
+const PAGE_MIN_WIDTH = 280;
+
+function computePageWidth() {
+  if (typeof window === "undefined") return PAGE_MAX_WIDTH;
+  const disponivel = window.innerWidth - 32;
+  return Math.min(PAGE_MAX_WIDTH, Math.max(PAGE_MIN_WIDTH, disponivel));
+}
+
+interface Pagina {
+  itemIds: string[];
+  comTotais: boolean;
+}
+
+const STORAGE_KEY = "orcamento-carpintaria:v1";
+
+interface DadosSalvos {
+  cliente: string;
+  referencia: string;
+  descontoPorcentagem: number;
+  itens: Item[];
+}
+
+function carregarDadosSalvos(): DadosSalvos | null {
+  try {
+    const bruto = localStorage.getItem(STORAGE_KEY);
+    return bruto ? (JSON.parse(bruto) as DadosSalvos) : null;
+  } catch {
+    return null; // localStorage indisponível ou dado corrompido — ignora
+  }
+}
+
+const ITEM_INICIAL: Item = {
+  id: "1",
+  descricao: "Adicionar descrição detalhada do serviço ou produto aqui.",
+  quantidade: 1,
+  preco: 100,
+};
+
+export default function App() {
+  const dadosSalvos = carregarDadosSalvos();
+
+  const [cliente, setCliente] = useState(dadosSalvos?.cliente ?? "Cliente");
+  const [referencia, setReferencia] = useState(dadosSalvos?.referencia ?? "1");
+  const [dataEmissao] = useState(new Date().toLocaleDateString("pt-BR"));
+  const [descontoPorcentagem, setDescontoPorcentagem] = useState<number>(
+    dadosSalvos?.descontoPorcentagem ?? 0,
+  );
+  const [linhaSelecionada, setLinhaSelecionada] = useState<string | null>(null);
+
+  const [itens, setItens] = useState<Item[]>(
+    dadosSalvos?.itens ?? [ITEM_INICIAL],
+  );
+
+  // Salva automaticamente sempre que algo relevante mudar
+  useEffect(() => {
+    const dados: DadosSalvos = {
+      cliente,
+      referencia,
+      descontoPorcentagem,
+      itens,
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(dados));
+  }, [cliente, referencia, descontoPorcentagem, itens]);
+
+  const [paginas, setPaginas] = useState<Pagina[]>([
+    { itemIds: ["1"], comTotais: true },
+  ]);
+
+  const [pageWidth, setPageWidth] = useState<number>(computePageWidth);
+  useEffect(() => {
+    const aoRedimensionar = () => setPageWidth(computePageWidth());
+    window.addEventListener("resize", aoRedimensionar);
+    return () => window.removeEventListener("resize", aoRedimensionar);
+  }, []);
+
+  const pageHeight = Math.round((pageWidth * 297) / 210);
+  const pagePadding = Math.max(
+    20,
+    Math.round(pageWidth * (48 / PAGE_MAX_WIDTH)),
+  );
+  const pageContentHeight = pageHeight - pagePadding * 2;
+  const headerRef = useRef<HTMLDivElement>(null);
+  const infoRef = useRef<HTMLDivElement>(null);
+  const theadRef = useRef<HTMLDivElement>(null);
+  const totaisRef = useRef<HTMLDivElement>(null);
+  const rodapeRef = useRef<HTMLDivElement>(null);
+  const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
+  const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  const atualizarItem = (
+    id: string,
+    campo: keyof Item,
+    valor: string | number,
+  ) => {
+    setItens((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, [campo]: valor } : item)),
+    );
+  };
+
+  const adicionarLinha = () => {
+    setItens((prev) => [
+      ...prev,
+      { id: crypto.randomUUID(), descricao: "", quantidade: 1, preco: 0 },
+    ]);
+  };
+
+  const removerLinha = (id: string) => {
+    setItens((prev) => prev.filter((item) => item.id !== id));
+    setLinhaSelecionada((atual) => (atual === id ? null : atual));
+  };
+
+  const subtotal = itens.reduce(
+    (acc, item) => acc + Number(item.quantidade || 0) * Number(item.preco || 0),
+    0,
+  );
+  const valorDesconto = (subtotal * descontoPorcentagem) / 100;
+  const totalGeral = subtotal - valorDesconto;
+  useLayoutEffect(() => {
+    const headerH = headerRef.current?.offsetHeight ?? 0;
+    const infoH = infoRef.current?.offsetHeight ?? 0;
+    const theadH = theadRef.current?.offsetHeight ?? 0;
+    const totaisH = totaisRef.current?.offsetHeight ?? 0;
+    const rodapeH = rodapeRef.current?.offsetHeight ?? 0;
+
+    const espacoDisponivel = (primeiraPagina: boolean) => {
+      let base = pageContentHeight - rodapeH - theadH;
+      if (primeiraPagina) base -= headerH + infoH;
+      return base;
+    };
+
+    const novasPaginas: Pagina[] = [];
+    let itemIdsAtual: string[] = [];
+    let usados = 0;
+    let disponivel = espacoDisponivel(true);
+
+    for (const item of itens) {
+      const altura = rowRefs.current.get(item.id)?.offsetHeight ?? 40;
+
+      if (itemIdsAtual.length > 0 && usados + altura > disponivel) {
+        novasPaginas.push({ itemIds: itemIdsAtual, comTotais: false });
+        itemIdsAtual = [];
+        usados = 0;
+        disponivel = espacoDisponivel(false);
+      }
+
+      itemIdsAtual.push(item.id);
+      usados += altura;
+    }
+    const cabemTotais = usados + totaisH <= disponivel;
+    novasPaginas.push({ itemIds: itemIdsAtual, comTotais: cabemTotais });
+    if (!cabemTotais) {
+      novasPaginas.push({ itemIds: [], comTotais: true });
+    }
+
+    setPaginas(novasPaginas);
+  }, [
+    itens,
+    cliente,
+    referencia,
+    descontoPorcentagem,
+    pageWidth,
+    pageContentHeight,
+  ]);
+
+  const exportarParaPDF = async () => {
+    const elementos = pageRefs.current.filter(
+      (el): el is HTMLDivElement => el !== null,
+    );
+    if (elementos.length === 0) return;
+
+    try {
+      const pdf = new jsPDF("p", "mm", "a4");
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
+
+      for (let i = 0; i < elementos.length; i++) {
+        const canvas = await html2canvas(elementos[i], {
+          scale: Math.max(2, 1500 / pageWidth),
+          useCORS: true,
+        });
+        const imgData = canvas.toDataURL("image/png");
+        if (i > 0) pdf.addPage();
+        pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
+      }
+
+      pdf.save(`Orcamento_${cliente.replace(/\s+/g, "_")}.pdf`);
+    } catch (error) {
+      console.error("Erro ao gerar PDF:", error);
+    }
+  };
+
+  return (
+    <div
+      className="min-h-screen bg-gray-200 p-4 sm:p-8 flex flex-col items-center"
+      onClick={() => setLinhaSelecionada(null)}
+    >
+      <button
+        onClick={exportarParaPDF}
+        className="mb-6 px-6 py-2.5 bg-amber-900 text-white font-medium rounded-lg shadow hover:bg-amber-800 transition print:hidden"
+      >
+        Exportar para PDF
+      </button>
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          adicionarLinha();
+        }}
+        className="px-6 py-2.5 mb-3 border-2 border-dashed border-gray-400 bg-white/50 text-gray-500 hover:border-amber-900 hover:text-amber-900 font-medium rounded-lg transition print:hidden"
+      >
+        + Adicionar Item
+      </button>
+      <div
+        aria-hidden
+        style={{
+          position: "absolute",
+          top: 0,
+          left: -99999,
+          width: pageWidth,
+          visibility: "hidden",
+          pointerEvents: "none",
+        }}
+      >
+        <div ref={headerRef}>
+          <Cabecalho />
+        </div>
+        <div ref={infoRef}>
+          <InfoCliente
+            cliente={cliente}
+            setCliente={setCliente}
+            referencia={referencia}
+            setReferencia={setReferencia}
+            dataEmissao={dataEmissao}
+          />
+        </div>
+        <div ref={theadRef}>
+          <table className="w-full text-left text-sm table-fixed">
+            <Colunas />
+            <TabelaHead />
+          </table>
+        </div>
+        <table className="w-full text-left text-sm table-fixed">
+          <Colunas />
+          <tbody>
+            {itens.map((item) => (
+              <LinhaItem
+                key={item.id}
+                item={item}
+                onChange={atualizarItem}
+                onRemove={removerLinha}
+                ref={(el) => {
+                  if (el) rowRefs.current.set(item.id, el);
+                  else rowRefs.current.delete(item.id);
+                }}
+              />
+            ))}
+          </tbody>
+        </table>
+        <div ref={totaisRef}>
+          <BlocoTotais
+            subtotal={subtotal}
+            descontoPorcentagem={descontoPorcentagem}
+            setDescontoPorcentagem={setDescontoPorcentagem}
+            totalGeral={totalGeral}
+          />
+        </div>
+        <div ref={rodapeRef}>
+          <Rodape />
+        </div>
+      </div>
+
+      {paginas.map((pagina, idx) => (
+        <div
+          key={idx}
+          className="mb-8 last:mb-4"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div
+            className="flex items-center gap-3 mb-2 text-xs text-gray-400 select-none print:hidden"
+            style={{ width: pageWidth }}
+          >
+            <span className="font-semibold">
+              Página {idx + 1}
+              {paginas.length > 1 ? ` de ${paginas.length}` : ""}
+            </span>
+            <div className="flex-1 border-t border-dashed border-gray-300" />
+          </div>
+
+          <div
+            ref={(el) => {
+              pageRefs.current[idx] = el;
+            }}
+            style={{
+              width: pageWidth,
+              height: pageHeight,
+              padding: pagePadding,
+            }}
+            className="bg-white shadow-2xl flex flex-col font-sans text-gray-800"
+          >
+            <div className="flex-1 flex flex-col overflow-hidden">
+              {idx === 0 && <Cabecalho />}
+              {idx === 0 && (
+                <InfoCliente
+                  cliente={cliente}
+                  setCliente={setCliente}
+                  referencia={referencia}
+                  setReferencia={setReferencia}
+                  dataEmissao={dataEmissao}
+                />
+              )}
+
+              {pagina.itemIds.length > 0 && (
+                <table className="w-full text-left text-sm table-fixed mb-2">
+                  <Colunas />
+                  <TabelaHead />
+                  <tbody className="divide-y divide-gray-100">
+                    {pagina.itemIds.map((id) => {
+                      const item = itens.find((i) => i.id === id);
+                      if (!item) return null;
+                      return (
+                        <LinhaItem
+                          key={id}
+                          item={item}
+                          onChange={atualizarItem}
+                          onRemove={removerLinha}
+                          selecionada={linhaSelecionada === id}
+                          onSelect={() => setLinhaSelecionada(id)}
+                        />
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+
+              {pagina.comTotais && (
+                <BlocoTotais
+                  subtotal={subtotal}
+                  descontoPorcentagem={descontoPorcentagem}
+                  setDescontoPorcentagem={setDescontoPorcentagem}
+                  totalGeral={totalGeral}
+                />
+              )}
+            </div>
+
+            <Rodape />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
