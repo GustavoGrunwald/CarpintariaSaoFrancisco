@@ -16,13 +16,15 @@ interface Item {
   preco: number;
 }
 
-const PAGE_MAX_WIDTH = 750;
-const PAGE_MIN_WIDTH = 280;
+const PAGE_WIDTH = 750;
+const PAGE_HEIGHT = Math.round((PAGE_WIDTH * 297) / 210); // ≈ 1061px
+const PAGE_PADDING = 48; // equivalente ao p-12 do Tailwind (3rem)
+const PAGE_CONTENT_HEIGHT = PAGE_HEIGHT - PAGE_PADDING * 2;
 
-function computePageWidth() {
-  if (typeof window === "undefined") return PAGE_MAX_WIDTH;
-  const disponivel = window.innerWidth - 32;
-  return Math.min(PAGE_MAX_WIDTH, Math.max(PAGE_MIN_WIDTH, disponivel));
+function computeDisplayScale() {
+  if (typeof window === "undefined") return 1;
+  const disponivel = window.innerWidth - 32; // margem lateral da tela
+  return Math.min(1, disponivel / PAGE_WIDTH);
 }
 
 interface Pagina {
@@ -84,19 +86,12 @@ export default function App() {
     { itemIds: ["1"], comTotais: true },
   ]);
 
-  const [pageWidth, setPageWidth] = useState<number>(computePageWidth);
+  const [displayScale, setDisplayScale] = useState<number>(computeDisplayScale);
   useEffect(() => {
-    const aoRedimensionar = () => setPageWidth(computePageWidth());
+    const aoRedimensionar = () => setDisplayScale(computeDisplayScale());
     window.addEventListener("resize", aoRedimensionar);
     return () => window.removeEventListener("resize", aoRedimensionar);
   }, []);
-
-  const pageHeight = Math.round((pageWidth * 297) / 210);
-  const pagePadding = Math.max(
-    20,
-    Math.round(pageWidth * (48 / PAGE_MAX_WIDTH)),
-  );
-  const pageContentHeight = pageHeight - pagePadding * 2;
   const headerRef = useRef<HTMLDivElement>(null);
   const infoRef = useRef<HTMLDivElement>(null);
   const theadRef = useRef<HTMLDivElement>(null);
@@ -153,7 +148,7 @@ export default function App() {
     const rodapeH = rodapeRef.current?.offsetHeight ?? 0;
 
     const espacoDisponivel = (primeiraPagina: boolean) => {
-      let base = pageContentHeight - rodapeH - theadH;
+      let base = PAGE_CONTENT_HEIGHT - rodapeH - theadH;
       if (primeiraPagina) base -= headerH + infoH;
       return base;
     };
@@ -187,14 +182,7 @@ export default function App() {
         paginasIguais(atual, novasPaginas) ? atual : novasPaginas,
       );
     });
-  }, [
-    itens,
-    cliente,
-    referencia,
-    descontoPorcentagem,
-    pageWidth,
-    pageContentHeight,
-  ]);
+  }, [[itens, cliente, referencia, descontoPorcentagem]]);
 
   const exportarParaPDF = async () => {
     const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
@@ -212,10 +200,17 @@ export default function App() {
       const pdfHeight = pdf.internal.pageSize.getHeight();
 
       for (let i = 0; i < elementos.length; i++) {
-        const canvas = await html2canvas(elementos[i], {
-          scale: Math.max(2, 1500 / pageWidth),
+        const el = elementos[i];
+        const transformOriginal = el.style.transform;
+        el.style.transform = "none";
+
+        const canvas = await html2canvas(el, {
+          scale: 2,
           useCORS: true,
         });
+
+        el.style.transform = transformOriginal;
+
         const imgData = canvas.toDataURL("image/png");
         if (i > 0) pdf.addPage();
         pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
@@ -253,7 +248,7 @@ export default function App() {
           position: "absolute",
           top: 0,
           left: -99999,
-          width: pageWidth,
+          width: PAGE_WIDTH,
           visibility: "hidden",
           pointerEvents: "none",
         }}
@@ -314,7 +309,7 @@ export default function App() {
         >
           <div
             className="flex items-center gap-3 mb-2 text-xs text-gray-400 select-none print:hidden"
-            style={{ width: pageWidth }}
+            style={{ width: PAGE_WIDTH * displayScale }}
           >
             <span className="font-semibold">
               Página {idx + 1}
@@ -322,64 +317,73 @@ export default function App() {
             </span>
             <div className="flex-1 border-t border-dashed border-gray-300" />
           </div>
-
           <div
-            ref={(el) => {
-              pageRefs.current[idx] = el;
-            }}
             style={{
-              width: pageWidth,
-              height: pageHeight,
-              padding: pagePadding,
+              width: PAGE_WIDTH * displayScale,
+              height: PAGE_HEIGHT * displayScale,
+              overflow: "hidden",
             }}
-            className="bg-white shadow-2xl flex flex-col font-sans text-gray-800"
           >
-            <div className="flex-1 flex flex-col overflow-hidden">
-              {idx === 0 && <Cabecalho />}
-              {idx === 0 && (
-                <InfoCliente
-                  cliente={cliente}
-                  setCliente={setCliente}
-                  referencia={referencia}
-                  setReferencia={setReferencia}
-                  dataEmissao={dataEmissao}
-                />
-              )}
+            <div
+              ref={(el) => {
+                pageRefs.current[idx] = el;
+              }}
+              style={{
+                width: PAGE_WIDTH,
+                height: PAGE_HEIGHT,
+                padding: PAGE_PADDING,
+                transform: `scale(${displayScale})`,
+                transformOrigin: "top left",
+              }}
+              className="bg-white shadow-2xl flex flex-col font-sans text-gray-800"
+            >
+              <div className="flex-1 flex flex-col overflow-hidden">
+                {idx === 0 && <Cabecalho />}
+                {idx === 0 && (
+                  <InfoCliente
+                    cliente={cliente}
+                    setCliente={setCliente}
+                    referencia={referencia}
+                    setReferencia={setReferencia}
+                    dataEmissao={dataEmissao}
+                  />
+                )}
 
-              {pagina.itemIds.length > 0 && (
-                <table className="w-full text-left text-sm table-fixed mb-2">
-                  <Colunas />
-                  <TabelaHead />
-                  <tbody className="divide-y divide-gray-100">
-                    {pagina.itemIds.map((id) => {
-                      const item = itens.find((i) => i.id === id);
-                      if (!item) return null;
-                      return (
-                        <LinhaItem
-                          key={id}
-                          item={item}
-                          onChange={atualizarItem}
-                          onRemove={removerLinha}
-                          selecionada={linhaSelecionada === id}
-                          onSelect={() => setLinhaSelecionada(id)}
-                        />
-                      );
-                    })}
-                  </tbody>
-                </table>
-              )}
+                {pagina.itemIds.length > 0 && (
+                  <table className="w-full text-left text-sm table-fixed mb-2">
+                    <Colunas />
+                    <TabelaHead />
+                    <tbody className="divide-y divide-gray-100">
+                      {pagina.itemIds.map((id) => {
+                        const item = itens.find((i) => i.id === id);
+                        if (!item) return null;
+                        return (
+                          <LinhaItem
+                            key={id}
+                            item={item}
+                            onChange={atualizarItem}
+                            onRemove={removerLinha}
+                            selecionada={linhaSelecionada === id}
+                            onSelect={() => setLinhaSelecionada(id)}
+                          />
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
 
-              {pagina.comTotais && (
-                <BlocoTotais
-                  subtotal={subtotal}
-                  descontoPorcentagem={descontoPorcentagem}
-                  setDescontoPorcentagem={setDescontoPorcentagem}
-                  totalGeral={totalGeral}
-                />
-              )}
+                {pagina.comTotais && (
+                  <BlocoTotais
+                    subtotal={subtotal}
+                    descontoPorcentagem={descontoPorcentagem}
+                    setDescontoPorcentagem={setDescontoPorcentagem}
+                    totalGeral={totalGeral}
+                  />
+                )}
+              </div>
+
+              <Rodape />
             </div>
-
-            <Rodape />
           </div>
         </div>
       ))}
