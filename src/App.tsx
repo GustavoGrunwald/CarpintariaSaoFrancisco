@@ -215,13 +215,22 @@ export default function App() {
           el.style.transform = transformOriginal;
         }
       }
+
+      // 1. Formatação do Nome do Cliente e Mensagem Formal
       const nomeCliente = cliente ? cliente.trim() : "Cliente";
+
+      // Nome do arquivo limpo
       const nomeArquivo = `Orcamento_${nomeCliente.replace(/\s+/g, "_")}.pdf`;
+
+      // Mensagem formal que vai no corpo do compartilhamento (WhatsApp, E-mail, etc)
       const mensagemFormal = `Orçamento para ${nomeCliente}`;
 
       const blob = pdf.output("blob");
+
+      // 2. Construtor do File com 'lastModified' (Essencial para o Android/Samsung não renomear)
       const arquivo = new File([blob], nomeArquivo, {
         type: "application/pdf",
+        lastModified: Date.now(),
       });
 
       const shareData: ShareData = {
@@ -230,16 +239,19 @@ export default function App() {
         text: mensagemFormal,
       };
 
+      // 3. Compartilhamento Nativo
       if (navigator.canShare && navigator.canShare(shareData)) {
         try {
           await navigator.share(shareData);
-          return;
+          return; // Sucesso no compartilhamento!
         } catch (erroCompartilhar) {
           if ((erroCompartilhar as Error).name === "AbortError") {
-            return;
+            return; // Usuário cancelou
           }
         }
       }
+
+      // Fallback: Download
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -252,7 +264,6 @@ export default function App() {
       console.error("Erro ao gerar PDF:", error);
     }
   };
-
   return (
     <div
       className="min-h-screen bg-gray-200 p-4 sm:p-8 flex flex-col items-center"
