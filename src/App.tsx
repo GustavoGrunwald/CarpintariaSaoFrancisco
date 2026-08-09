@@ -248,6 +248,7 @@ export default function App() {
             files: [arquivo],
             title: nomeArquivo,
             url: "",
+            text: nomeArquivo,
           });
           return;
         } catch (erroCompartilhar) {
