@@ -216,34 +216,31 @@ export default function App() {
         }
       }
 
-      // 1. Formatação do Nome do Cliente e Mensagem Formal
+      // 1. Tratamento do nome do cliente
       const nomeCliente = cliente ? cliente.trim() : "Cliente";
 
-      // Nome do arquivo limpo
+      // Nome do arquivo exato que o sistema operacional deve usar
       const nomeArquivo = `Orcamento_${nomeCliente.replace(/\s+/g, "_")}.pdf`;
-
-      // Mensagem formal que vai no corpo do compartilhamento (WhatsApp, E-mail, etc)
-      const mensagemFormal = `Orçamento para ${nomeCliente}`;
 
       const blob = pdf.output("blob");
 
-      // 2. Construtor do File com 'lastModified' (Essencial para o Android/Samsung não renomear)
+      // 2. Construtor estrito do File
       const arquivo = new File([blob], nomeArquivo, {
         type: "application/pdf",
         lastModified: Date.now(),
       });
 
+      // 3. ATENÇÃO AQUI: Passamos APENAS a propriedade 'files'
+      // Remover 'title', 'text' e 'url' força o Android a respeitar o nome do File
       const shareData: ShareData = {
         files: [arquivo],
-        title: mensagemFormal,
-        text: mensagemFormal,
       };
 
-      // 3. Compartilhamento Nativo
+      // Tenta o compartilhamento nativo
       if (navigator.canShare && navigator.canShare(shareData)) {
         try {
           await navigator.share(shareData);
-          return; // Sucesso no compartilhamento!
+          return; // Sucesso!
         } catch (erroCompartilhar) {
           if ((erroCompartilhar as Error).name === "AbortError") {
             return; // Usuário cancelou
@@ -251,7 +248,7 @@ export default function App() {
         }
       }
 
-      // Fallback: Download
+      // Fallback: Download tradicional
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
