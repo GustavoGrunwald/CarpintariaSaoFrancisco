@@ -216,25 +216,35 @@ export default function App() {
         }
       }
 
+      const nomeFormatado = cliente
+        ? cliente.trim().replace(/\s+/g, "_")
+        : "documento";
+      const nomeArquivo = `Orcamento_${nomeFormatado}.pdf`;
+
       const blob = pdf.output("blob");
-
-      const blobUrl = URL.createObjectURL(blob);
-
-      const novaAba = window.open(blobUrl, "_blank");
-
-      if (!novaAba) {
-        const nomeFormatado = cliente
-          ? cliente.trim().replace(/\s+/g, "_")
-          : "documento";
-        const link = document.createElement("a");
-        link.href = blobUrl;
-        link.download = `Orcamento_${nomeFormatado}.pdf`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+      const arquivo = new File([blob], nomeArquivo, {
+        type: "application/pdf",
+      });
+      if (navigator.canShare?.({ files: [arquivo] })) {
+        try {
+          await navigator.share({
+            files: [arquivo],
+          });
+          return;
+        } catch (erroCompartilhar) {
+          if ((erroCompartilhar as Error).name === "AbortError") {
+            return;
+          }
+        }
       }
-
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = nomeArquivo;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
     } catch (error) {
       console.error("Erro ao gerar PDF:", error);
     }
