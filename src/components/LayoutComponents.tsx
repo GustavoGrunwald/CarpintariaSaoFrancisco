@@ -1,5 +1,18 @@
 import logoUrl from "../assets/logo.png";
 
+function focarProximoCampo(e: React.KeyboardEvent<HTMLInputElement>) {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+
+  const campos = Array.from(
+    document.querySelectorAll<HTMLInputElement>("input"),
+  ).filter((el) => !el.closest('[aria-hidden="true"]'));
+
+  const indiceAtual = campos.indexOf(e.currentTarget);
+  const proximo = campos[indiceAtual + 1];
+  proximo?.focus();
+  proximo?.select();
+}
 export function Colunas() {
   return (
     <colgroup>
@@ -58,6 +71,7 @@ export function InfoCliente({
           </span>
           <input
             type="text"
+            onKeyDown={focarProximoCampo}
             value={cliente}
             onChange={(e) => setCliente(e.target.value)}
             style={{ width: `${Math.max(cliente.length, 10)}ch` }}
@@ -69,6 +83,7 @@ export function InfoCliente({
             Referência
           </span>
           <input
+            onKeyDown={focarProximoCampo}
             type="text"
             value={referencia}
             onChange={(e) => setReferencia(e.target.value)}
@@ -134,6 +149,7 @@ export function BlocoTotais({
         <div className="flex justify-between items-center text-gray-600">
           <span>Desconto (%):</span>
           <input
+            onKeyDown={focarProximoCampo}
             type="number"
             min="0"
             max="100"

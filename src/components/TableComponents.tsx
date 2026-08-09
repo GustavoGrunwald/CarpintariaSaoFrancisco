@@ -1,5 +1,23 @@
 import { forwardRef, useLayoutEffect, useRef } from "react";
 
+function focarProximoCampo(
+  e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
+) {
+  if (e.key !== "Enter" || e.shiftKey) return;
+  e.preventDefault();
+
+  const campos = Array.from(
+    document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+      "input, textarea",
+    ),
+  ).filter((el) => !el.closest('[aria-hidden="true"]'));
+
+  const indiceAtual = campos.indexOf(e.currentTarget);
+  const proximo = campos[indiceAtual + 1];
+  proximo?.focus();
+  if (proximo instanceof HTMLInputElement) proximo.select();
+}
+
 export function AutoResizeTextarea({
   value,
   onChange,
@@ -20,6 +38,7 @@ export function AutoResizeTextarea({
   return (
     <textarea
       ref={textareaRef}
+      onKeyDown={focarProximoCampo}
       rows={1}
       value={value}
       onChange={onChange}
@@ -76,6 +95,7 @@ export const LinhaItem = forwardRef<
       </td>
       <td className="py-3 text-center align-middle px-1">
         <input
+          onKeyDown={focarProximoCampo}
           type="number"
           min="1"
           value={item.quantidade || ""}
@@ -91,6 +111,7 @@ export const LinhaItem = forwardRef<
             R$
           </span>
           <input
+            onKeyDown={focarProximoCampo}
             type="text"
             inputMode="decimal"
             placeholder="0,00"

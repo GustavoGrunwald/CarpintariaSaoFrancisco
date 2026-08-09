@@ -17,13 +17,13 @@ interface Item {
 }
 
 const PAGE_WIDTH = 750;
-const PAGE_HEIGHT = Math.round((PAGE_WIDTH * 297) / 210); // ≈ 1061px
-const PAGE_PADDING = 48; // equivalente ao p-12 do Tailwind (3rem)
+const PAGE_HEIGHT = Math.round((PAGE_WIDTH * 297) / 210);
+const PAGE_PADDING = 48;
 const PAGE_CONTENT_HEIGHT = PAGE_HEIGHT - PAGE_PADDING * 2;
 
 function computeDisplayScale() {
   if (typeof window === "undefined") return 1;
-  const disponivel = window.innerWidth - 32; // margem lateral da tela
+  const disponivel = window.innerWidth - 32;
   return Math.min(1, disponivel / PAGE_WIDTH);
 }
 
@@ -52,7 +52,7 @@ function carregarDadosSalvos(): DadosSalvos | null {
 
 const ITEM_INICIAL: Item = {
   id: "1",
-  descricao: "Adicionar descrição detalhada do serviço ou produto aqui.",
+  descricao: "",
   quantidade: 1,
   preco: 100,
 };
@@ -189,6 +189,7 @@ export default function App() {
       import("html2canvas-pro"),
       import("jspdf"),
     ]);
+
     const elementos = pageRefs.current.filter(
       (el): el is HTMLDivElement => el !== null,
     );
@@ -204,10 +205,7 @@ export default function App() {
         const transformOriginal = el.style.transform;
         el.style.transform = "none";
 
-        const canvas = await html2canvas(el, {
-          scale: 2,
-          useCORS: true,
-        });
+        const canvas = await html2canvas(el, { scale: 2, useCORS: true });
 
         el.style.transform = transformOriginal;
 
@@ -216,7 +214,28 @@ export default function App() {
         pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
       }
 
-      pdf.save(`Orcamento_${cliente.replace(/\s+/g, "_")}.pdf`);
+      const nomeArquivo = `Orcamento_${cliente.replace(/\s+/g, "_")}.pdf`;
+      const blob = pdf.output("blob");
+      const arquivo = new File([blob], nomeArquivo, {
+        type: "application/pdf",
+      });
+      if (navigator.canShare?.({ files: [arquivo] })) {
+        try {
+          await navigator.share({ files: [arquivo], title: nomeArquivo });
+        } catch (erroCompartilhar) {
+          if ((erroCompartilhar as Error).name !== "AbortError")
+            throw erroCompartilhar;
+        }
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = nomeArquivo;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
     } catch (error) {
       console.error("Erro ao gerar PDF:", error);
     }
