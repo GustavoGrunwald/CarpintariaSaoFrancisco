@@ -206,69 +206,37 @@ export default function App() {
 
         try {
           el.style.transform = "none";
-
-          const canvas = await html2canvas(el, {
-            scale: 2,
-            useCORS: true,
-            logging: false,
-            windowWidth: el.scrollWidth,
-          });
-
+          const canvas = await html2canvas(el, { scale: 2, useCORS: true });
           const imgData = canvas.toDataURL("image/png");
 
           if (i > 0) pdf.addPage();
-
-          pdf.addImage(
-            imgData,
-            "PNG",
-            0,
-            0,
-            pdfWidth,
-            pdfHeight,
-            undefined,
-            "FAST",
-          );
+          pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
         } finally {
           el.style.transform = transformOriginal;
         }
       }
-      const nomeFormatado = cliente
-        ? cliente.trim().replace(/\s+/g, "_")
-        : "documento";
-      const nomeArquivo = `Orcamento_${nomeFormatado}.pdf`;
 
       const blob = pdf.output("blob");
-      const arquivo = new File([blob], nomeArquivo, {
-        type: "application/pdf",
-      });
 
-      if (navigator.canShare?.({ files: [arquivo] })) {
-        try {
-          await navigator.share({
-            files: [arquivo],
-            title: nomeArquivo,
-            url: "",
-            text: nomeArquivo,
-          });
-          return;
-        } catch (erroCompartilhar) {
-          if ((erroCompartilhar as Error).name === "AbortError") {
-            return;
-          }
-        }
+      const blobUrl = URL.createObjectURL(blob);
+
+      const novaAba = window.open(blobUrl, "_blank");
+
+      if (!novaAba) {
+        const nomeFormatado = cliente
+          ? cliente.trim().replace(/\s+/g, "_")
+          : "documento";
+        const link = document.createElement("a");
+        link.href = blobUrl;
+        link.download = `Orcamento_${nomeFormatado}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
       }
 
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = nomeArquivo;
-
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
     } catch (error) {
-      console.error("Erro ao gerar ou baixar o PDF:", error);
+      console.error("Erro ao gerar PDF:", error);
     }
   };
 

@@ -98,6 +98,7 @@ export const LinhaItem = forwardRef<
           onKeyDown={focarProximoCampo}
           type="number"
           min="1"
+          inputMode="numeric"
           value={item.quantidade || ""}
           onChange={(e) =>
             onChange(item.id, "quantidade", Number(e.target.value))
