@@ -215,11 +215,9 @@ export default function App() {
           el.style.transform = transformOriginal;
         }
       }
-
-      const nomeFormatado = cliente
-        ? cliente.trim().replace(/\s+/g, "_")
-        : "documento";
-      const nomeArquivo = `Orcamento_${nomeFormatado}.pdf`;
+      const nomeCliente = cliente ? cliente.trim() : "Cliente";
+      const nomeArquivo = `Orcamento_${nomeCliente.replace(/\s+/g, "_")}.pdf`;
+      const mensagemFormal = `Orçamento para ${nomeCliente}`;
 
       const blob = pdf.output("blob");
       const arquivo = new File([blob], nomeArquivo, {
@@ -228,7 +226,8 @@ export default function App() {
 
       const shareData: ShareData = {
         files: [arquivo],
-        title: nomeArquivo,
+        title: mensagemFormal,
+        text: mensagemFormal,
       };
 
       if (navigator.canShare && navigator.canShare(shareData)) {
