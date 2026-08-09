@@ -185,17 +185,17 @@ export default function App() {
   }, [[itens, cliente, referencia, descontoPorcentagem]]);
 
   const exportarParaPDF = async () => {
-    const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
-      import("html2canvas-pro"),
-      import("jspdf"),
-    ]);
-
     const elementos = pageRefs.current.filter(
       (el): el is HTMLDivElement => el !== null,
     );
     if (elementos.length === 0) return;
 
     try {
+      const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
+        import("html2canvas-pro"),
+        import("jspdf"),
+      ]);
+
       const pdf = new jsPDF("p", "mm", "a4");
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = pdf.internal.pageSize.getHeight();
@@ -203,41 +203,71 @@ export default function App() {
       for (let i = 0; i < elementos.length; i++) {
         const el = elementos[i];
         const transformOriginal = el.style.transform;
-        el.style.transform = "none";
 
-        const canvas = await html2canvas(el, { scale: 2, useCORS: true });
+        try {
+          el.style.transform = "none";
 
-        el.style.transform = transformOriginal;
+          const canvas = await html2canvas(el, {
+            scale: 2,
+            useCORS: true,
+            logging: false,
+            windowWidth: el.scrollWidth,
+          });
 
-        const imgData = canvas.toDataURL("image/png");
-        if (i > 0) pdf.addPage();
-        pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
+          const imgData = canvas.toDataURL("image/png");
+
+          if (i > 0) pdf.addPage();
+
+          pdf.addImage(
+            imgData,
+            "PNG",
+            0,
+            0,
+            pdfWidth,
+            pdfHeight,
+            undefined,
+            "FAST",
+          );
+        } finally {
+          el.style.transform = transformOriginal;
+        }
       }
+      const nomeFormatado = cliente
+        ? cliente.trim().replace(/\s+/g, "_")
+        : "documento";
+      const nomeArquivo = `Orcamento_${nomeFormatado}.pdf`;
 
-      const nomeArquivo = `Orcamento_${cliente.replace(/\s+/g, "_")}.pdf`;
       const blob = pdf.output("blob");
       const arquivo = new File([blob], nomeArquivo, {
         type: "application/pdf",
       });
+
       if (navigator.canShare?.({ files: [arquivo] })) {
         try {
-          await navigator.share({ files: [arquivo], title: nomeArquivo });
+          await navigator.share({
+            files: [arquivo],
+            title: nomeArquivo,
+            url: "",
+          });
+          return;
         } catch (erroCompartilhar) {
-          if ((erroCompartilhar as Error).name !== "AbortError")
-            throw erroCompartilhar;
+          if ((erroCompartilhar as Error).name === "AbortError") {
+            return;
+          }
         }
-        return;
       }
+
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
       link.download = nomeArquivo;
+
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
     } catch (error) {
-      console.error("Erro ao gerar PDF:", error);
+      console.error("Erro ao gerar ou baixar o PDF:", error);
     }
   };
 
