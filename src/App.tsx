@@ -1,6 +1,4 @@
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
-import html2canvas from "html2canvas-pro";
-import jsPDF from "jspdf";
 import { LinhaItem } from "./components/TableComponents";
 import {
   BlocoTotais,
@@ -46,7 +44,7 @@ function carregarDadosSalvos(): DadosSalvos | null {
     const bruto = localStorage.getItem(STORAGE_KEY);
     return bruto ? (JSON.parse(bruto) as DadosSalvos) : null;
   } catch {
-    return null; // localStorage indisponível ou dado corrompido — ignora
+    return null;
   }
 }
 
@@ -72,7 +70,6 @@ export default function App() {
     dadosSalvos?.itens ?? [ITEM_INICIAL],
   );
 
-  // Salva automaticamente sempre que algo relevante mudar
   useEffect(() => {
     const dados: DadosSalvos = {
       cliente,
@@ -136,6 +133,18 @@ export default function App() {
   );
   const valorDesconto = (subtotal * descontoPorcentagem) / 100;
   const totalGeral = subtotal - valorDesconto;
+
+  function paginasIguais(a: Pagina[], b: Pagina[]) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i].comTotais !== b[i].comTotais) return false;
+      if (a[i].itemIds.length !== b[i].itemIds.length) return false;
+      for (let j = 0; j < a[i].itemIds.length; j++) {
+        if (a[i].itemIds[j] !== b[i].itemIds[j]) return false;
+      }
+    }
+    return true;
+  }
   useLayoutEffect(() => {
     const headerH = headerRef.current?.offsetHeight ?? 0;
     const infoH = infoRef.current?.offsetHeight ?? 0;
@@ -173,7 +182,11 @@ export default function App() {
       novasPaginas.push({ itemIds: [], comTotais: true });
     }
 
-    setPaginas(novasPaginas);
+    queueMicrotask(() => {
+      setPaginas((atual) =>
+        paginasIguais(atual, novasPaginas) ? atual : novasPaginas,
+      );
+    });
   }, [
     itens,
     cliente,
@@ -184,6 +197,10 @@ export default function App() {
   ]);
 
   const exportarParaPDF = async () => {
+    const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
+      import("html2canvas-pro"),
+      import("jspdf"),
+    ]);
     const elementos = pageRefs.current.filter(
       (el): el is HTMLDivElement => el !== null,
     );
