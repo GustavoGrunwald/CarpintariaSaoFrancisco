@@ -225,11 +225,15 @@ export default function App() {
       const arquivo = new File([blob], nomeArquivo, {
         type: "application/pdf",
       });
-      if (navigator.canShare?.({ files: [arquivo] })) {
+
+      const shareData: ShareData = {
+        files: [arquivo],
+        title: nomeArquivo,
+      };
+
+      if (navigator.canShare && navigator.canShare(shareData)) {
         try {
-          await navigator.share({
-            files: [arquivo],
-          });
+          await navigator.share(shareData);
           return;
         } catch (erroCompartilhar) {
           if ((erroCompartilhar as Error).name === "AbortError") {
