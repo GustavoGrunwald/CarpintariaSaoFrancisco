@@ -320,73 +320,73 @@ export default function App() {
         className="flex items-center justify-between pb-4 print:hidden"
         style={{ width: PAGE_WIDTH * displayScale }}
       >
-        <div className="flex items-center gap-2.5">
+        <div className="grid grid-cols-2 gap-2.5 w-50">
           <button
             onClick={(e) => {
               e.stopPropagation();
               adicionarLinha();
             }}
-            className="inline-flex items-center gap-2 px-3.5 py-2 bg-gray-100 hover:bg-amber-50 text-gray-700 hover:text-amber-900 border border-gray-200 hover:border-amber-200 text-sm font-semibold rounded-md transition-all shadow-2xs cursor-pointer active:scale-95"
+            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-emerald-800 hover:bg-emerald-700 text-white text-sm font-semibold rounded-md transition-all shadow-sm cursor-pointer active:scale-95"
           >
-            <Plus className="w-4 h-4 text-amber-900" />
+            <Plus className="w-4 h-4" />
             <span>Item</span>
-          </button>
-
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              adicionarObservacao();
-            }}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 text-sm font-semibold rounded-md transition-all shadow-2xs cursor-pointer active:scale-95 border ${
-              observacaoSelecionada
-                ? "bg-red-50 hover:bg-red-100 text-red-700 border-red-200"
-                : "bg-gray-100 hover:bg-amber-50 text-gray-700 hover:text-amber-900 border-gray-200 hover:border-amber-200"
-            }`}
-          >
-            {observacaoSelecionada ? (
-              <>
-                <Trash2 className="w-4 h-4 text-red-600" />
-                <span>Obs</span>
-              </>
-            ) : (
-              <>
-                <FileText className="w-4 h-4 text-amber-900" />
-                <span>Obs</span>
-              </>
-            )}
-          </button>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              adicionarFormaPagamento();
-            }}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 text-sm font-semibold rounded-md transition-all shadow-2xs cursor-pointer active:scale-95 border ${
-              pagamentoSelecionado
-                ? "bg-red-50 hover:bg-red-100 text-red-700 border-red-200"
-                : "bg-gray-100 hover:bg-amber-50 text-gray-700 hover:text-amber-900 border-gray-200 hover:border-amber-200"
-            }`}
-          >
-            {pagamentoSelecionado ? (
-              <>
-                <Trash2 className="w-4 h-4 text-red-600" />
-                <span>Pagto</span>
-              </>
-            ) : (
-              <>
-                <CreditCard className="w-4 h-4 text-amber-900" />
-                <span>Pagto</span>
-              </>
-            )}
           </button>
           <button
             onClick={(e) => {
               e.stopPropagation();
               limparTudo();
             }}
-            className="inline-flex items-center gap-2 px-3.5 py-2 bg-gray-100 hover:bg-amber-50 text-gray-700 hover:text-amber-900 border border-gray-200 hover:border-amber-200 text-sm font-semibold rounded-md transition-all shadow-2xs cursor-pointer active:scale-95"
+            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-red-800 hover:bg-red-700 text-white text-sm font-semibold rounded-md transition-all shadow-sm cursor-pointer active:scale-95"
           >
-            <LucideBrushCleaning className="w-4 h-4 text-amber-900" />
+            <LucideBrushCleaning className="w-4 h-4" />
             <span>Limpar</span>
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              adicionarObservacao();
+            }}
+            className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 text-white text-sm font-semibold rounded-md transition-all shadow-sm cursor-pointer active:scale-95 ${
+              observacaoSelecionada
+                ? "bg-red-800 hover:bg-red-700"
+                : "bg-blue-700 hover:bg-blue-600"
+            }`}
+          >
+            {observacaoSelecionada ? (
+              <>
+                <Trash2 className="w-4 h-4" />
+                <span>Obs</span>
+              </>
+            ) : (
+              <>
+                <FileText className="w-4 h-4" />
+                <span>Obs</span>
+              </>
+            )}
+          </button>
+
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              adicionarFormaPagamento();
+            }}
+            className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 text-white text-sm font-semibold rounded-md transition-all shadow-sm cursor-pointer active:scale-95 ${
+              pagamentoSelecionado
+                ? "bg-red-800 hover:bg-red-700"
+                : "bg-blue-700 hover:bg-blue-600"
+            }`}
+          >
+            {pagamentoSelecionado ? (
+              <>
+                <Trash2 className="w-4 h-4" />
+                <span>Pagto</span>
+              </>
+            ) : (
+              <>
+                <CreditCard className="w-4 h-4" />
+                <span>Pagto</span>
+              </>
+            )}
           </button>
         </div>
 
