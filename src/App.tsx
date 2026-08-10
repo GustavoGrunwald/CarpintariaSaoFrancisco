@@ -346,12 +346,12 @@ export default function App() {
             {observacaoSelecionada ? (
               <>
                 <Trash2 className="w-4 h-4 text-red-600" />
-                <span>Observação</span>
+                <span>Obs</span>
               </>
             ) : (
               <>
                 <FileText className="w-4 h-4 text-amber-900" />
-                <span>Observação</span>
+                <span>Obs</span>
               </>
             )}
           </button>
@@ -369,12 +369,12 @@ export default function App() {
             {pagamentoSelecionado ? (
               <>
                 <Trash2 className="w-4 h-4 text-red-600" />
-                <span>Pagamento</span>
+                <span>Pagto</span>
               </>
             ) : (
               <>
                 <CreditCard className="w-4 h-4 text-amber-900" />
-                <span>Pagamento</span>
+                <span>Pagto</span>
               </>
             )}
           </button>
@@ -386,16 +386,16 @@ export default function App() {
             className="inline-flex items-center gap-2 px-3.5 py-2 bg-gray-100 hover:bg-amber-50 text-gray-700 hover:text-amber-900 border border-gray-200 hover:border-amber-200 text-sm font-semibold rounded-md transition-all shadow-2xs cursor-pointer active:scale-95"
           >
             <LucideBrushCleaning className="w-4 h-4 text-amber-900" />
-            <span>Limpar Tudo</span>
+            <span>Limpar</span>
           </button>
         </div>
 
         <button
           onClick={exportarParaPDF}
-          className="inline-flex items-center gap-2 px-6 py-2.5 bg-amber-900 text-white font-medium rounded-lg shadow-sm hover:bg-amber-800 active:scale-[0.98] transition-all cursor-pointer"
+          className="inline-flex items-center gap-2 px-6 py-2.5 bg-amber-900 text-white font-medium rounded-lg shadow-sm hover:bg-amber-800 active:scale-[0.98] transition-all cursor-pointer "
         >
           <FileDown className="w-4 h-4" />
-          <span>Exportar para PDF</span>
+          <span>Criar PDF</span>
         </button>
       </div>
       <div
