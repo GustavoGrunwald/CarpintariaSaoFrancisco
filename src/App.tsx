@@ -8,6 +8,14 @@ import {
   Rodape,
   TabelaHead,
 } from "./components/LayoutComponents";
+import {
+  CreditCard,
+  FileDown,
+  FileText,
+  LucideBrushCleaning,
+  Plus,
+  Trash2,
+} from "lucide-react";
 
 interface Item {
   id: string;
@@ -16,30 +24,32 @@ interface Item {
   preco: number;
 }
 
-const PAGE_WIDTH = 750;
-const PAGE_HEIGHT = Math.round((PAGE_WIDTH * 297) / 210);
-const PAGE_PADDING = 48;
-const PAGE_CONTENT_HEIGHT = PAGE_HEIGHT - PAGE_PADDING * 2;
-
-function computeDisplayScale() {
-  if (typeof window === "undefined") return 1;
-  const disponivel = window.innerWidth - 32;
-  return Math.min(1, disponivel / PAGE_WIDTH);
-}
-
 interface Pagina {
   itemIds: string[];
   comTotais: boolean;
 }
-
-const STORAGE_KEY = "orcamento-carpintaria:v1";
 
 interface DadosSalvos {
   cliente: string;
   referencia: string;
   descontoPorcentagem: number;
   itens: Item[];
+  observacao: string;
+  pagamento: string;
 }
+
+const PAGE_WIDTH = 750;
+const PAGE_HEIGHT = Math.round((PAGE_WIDTH * 297) / 210);
+const PAGE_PADDING = 48;
+const MARGEM_SEGURANCA = PAGE_PADDING * 0.2;
+const PAGE_CONTENT_HEIGHT = PAGE_HEIGHT - PAGE_PADDING * 2.5 - MARGEM_SEGURANCA;
+function computeDisplayScale() {
+  if (typeof window === "undefined") return 1;
+  const disponivel = window.innerWidth - 32;
+  return Math.min(1, disponivel / PAGE_WIDTH);
+}
+
+const STORAGE_KEY = "orcamento-carpintaria:v1";
 
 function carregarDadosSalvos(): DadosSalvos | null {
   try {
@@ -59,8 +69,7 @@ const ITEM_INICIAL: Item = {
 
 export default function App() {
   const dadosSalvos = carregarDadosSalvos();
-
-  const [cliente, setCliente] = useState(dadosSalvos?.cliente ?? "Cliente");
+  const [cliente, setCliente] = useState(dadosSalvos?.cliente ?? "");
   const [referencia, setReferencia] = useState(dadosSalvos?.referencia ?? "1");
   const [dataEmissao] = useState(new Date().toLocaleDateString("pt-BR"));
   const [descontoPorcentagem, setDescontoPorcentagem] = useState<number>(
@@ -71,6 +80,15 @@ export default function App() {
   const [itens, setItens] = useState<Item[]>(
     dadosSalvos?.itens ?? [ITEM_INICIAL],
   );
+  const [observacao, setObservacao] = useState(dadosSalvos?.observacao ?? "");
+  const [observacaoSelecionada, setObservaçaoSelecionada] = useState(
+    observacao.length == 0 ? false : true,
+  );
+
+  const [pagamento, setPagamento] = useState(dadosSalvos?.pagamento ?? "");
+  const [pagamentoSelecionado, setPagamentoSelecionado] = useState(
+    pagamento.length == 0 ? false : true,
+  );
 
   useEffect(() => {
     const dados: DadosSalvos = {
@@ -78,9 +96,11 @@ export default function App() {
       referencia,
       descontoPorcentagem,
       itens,
+      observacao,
+      pagamento,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(dados));
-  }, [cliente, referencia, descontoPorcentagem, itens]);
+  }, [cliente, referencia, descontoPorcentagem, itens, observacao, pagamento]);
 
   const [paginas, setPaginas] = useState<Pagina[]>([
     { itemIds: ["1"], comTotais: true },
@@ -92,6 +112,7 @@ export default function App() {
     window.addEventListener("resize", aoRedimensionar);
     return () => window.removeEventListener("resize", aoRedimensionar);
   }, []);
+
   const headerRef = useRef<HTMLDivElement>(null);
   const infoRef = useRef<HTMLDivElement>(null);
   const theadRef = useRef<HTMLDivElement>(null);
@@ -117,9 +138,29 @@ export default function App() {
     ]);
   };
 
+  const adicionarObservacao = () => {
+    setObservaçaoSelecionada(!observacaoSelecionada);
+    setObservacao(!observacaoSelecionada ? "Obs" : "");
+  };
+
+  const adicionarFormaPagamento = () => {
+    setPagamentoSelecionado(!pagamentoSelecionado);
+    setPagamento(!pagamentoSelecionado ? "A combinar" : "");
+  };
   const removerLinha = (id: string) => {
     setItens((prev) => prev.filter((item) => item.id !== id));
     setLinhaSelecionada((atual) => (atual === id ? null : atual));
+  };
+
+  const limparTudo = () => {
+    setItens(() => [
+      { id: crypto.randomUUID(), descricao: "", quantidade: 1, preco: 0 },
+    ]);
+    setPagamentoSelecionado(false);
+    setObservaçaoSelecionada(false);
+    setPagamento("");
+    setObservacao("");
+    setCliente("");
   };
 
   const subtotal = itens.reduce(
@@ -140,6 +181,19 @@ export default function App() {
     }
     return true;
   }
+
+  const [medicaoTick, setMedicaoTick] = useState(0);
+
+  useEffect(() => {
+    const el = totaisRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      setMedicaoTick((t) => t + 1);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   useLayoutEffect(() => {
     const headerH = headerRef.current?.offsetHeight ?? 0;
     const infoH = infoRef.current?.offsetHeight ?? 0;
@@ -177,12 +231,18 @@ export default function App() {
       novasPaginas.push({ itemIds: [], comTotais: true });
     }
 
-    queueMicrotask(() => {
-      setPaginas((atual) =>
-        paginasIguais(atual, novasPaginas) ? atual : novasPaginas,
-      );
-    });
-  }, [[itens, cliente, referencia, descontoPorcentagem]]);
+    setPaginas((atual) =>
+      paginasIguais(atual, novasPaginas) ? atual : novasPaginas,
+    );
+  }, [
+    itens,
+    cliente,
+    referencia,
+    descontoPorcentagem,
+    observacao,
+    observacaoSelecionada,
+    medicaoTick,
+  ]);
 
   const exportarParaPDF = async () => {
     const elementos = pageRefs.current.filter(
@@ -215,40 +275,29 @@ export default function App() {
           el.style.transform = transformOriginal;
         }
       }
-
-      // 1. Tratamento do nome do cliente
       const nomeCliente = cliente ? cliente.trim() : "Cliente";
 
-      // Nome do arquivo exato que o sistema operacional deve usar
       const nomeArquivo = `Orcamento_${nomeCliente.replace(/\s+/g, "_")}.pdf`;
 
       const blob = pdf.output("blob");
-
-      // 2. Construtor estrito do File
       const arquivo = new File([blob], nomeArquivo, {
         type: "application/pdf",
         lastModified: Date.now(),
       });
 
-      // 3. ATENÇÃO AQUI: Passamos APENAS a propriedade 'files'
-      // Remover 'title', 'text' e 'url' força o Android a respeitar o nome do File
       const shareData: ShareData = {
         files: [arquivo],
       };
-
-      // Tenta o compartilhamento nativo
       if (navigator.canShare && navigator.canShare(shareData)) {
         try {
           await navigator.share(shareData);
-          return; // Sucesso!
+          return;
         } catch (erroCompartilhar) {
           if ((erroCompartilhar as Error).name === "AbortError") {
-            return; // Usuário cancelou
+            return;
           }
         }
       }
-
-      // Fallback: Download tradicional
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -261,26 +310,94 @@ export default function App() {
       console.error("Erro ao gerar PDF:", error);
     }
   };
+
   return (
     <div
       className="min-h-screen bg-gray-200 p-4 sm:p-8 flex flex-col items-center"
       onClick={() => setLinhaSelecionada(null)}
     >
-      <button
-        onClick={exportarParaPDF}
-        className="mb-6 px-6 py-2.5 bg-amber-900 text-white font-medium rounded-lg shadow hover:bg-amber-800 transition print:hidden"
+      <div
+        className="flex items-center justify-between pb-4 print:hidden"
+        style={{ width: PAGE_WIDTH * displayScale }}
       >
-        Exportar para PDF
-      </button>
-      <button
-        onClick={(e) => {
-          e.stopPropagation();
-          adicionarLinha();
-        }}
-        className="px-6 py-2.5 mb-3 border-2 border-dashed border-gray-400 bg-white/50 text-gray-500 hover:border-amber-900 hover:text-amber-900 font-medium rounded-lg transition print:hidden"
-      >
-        + Adicionar Item
-      </button>
+        <div className="flex items-center gap-2.5">
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              adicionarLinha();
+            }}
+            className="inline-flex items-center gap-2 px-3.5 py-2 bg-gray-100 hover:bg-amber-50 text-gray-700 hover:text-amber-900 border border-gray-200 hover:border-amber-200 text-sm font-semibold rounded-md transition-all shadow-2xs cursor-pointer active:scale-95"
+          >
+            <Plus className="w-4 h-4 text-amber-900" />
+            <span>Item</span>
+          </button>
+
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              adicionarObservacao();
+            }}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 text-sm font-semibold rounded-md transition-all shadow-2xs cursor-pointer active:scale-95 border ${
+              observacaoSelecionada
+                ? "bg-red-50 hover:bg-red-100 text-red-700 border-red-200"
+                : "bg-gray-100 hover:bg-amber-50 text-gray-700 hover:text-amber-900 border-gray-200 hover:border-amber-200"
+            }`}
+          >
+            {observacaoSelecionada ? (
+              <>
+                <Trash2 className="w-4 h-4 text-red-600" />
+                <span>Observação</span>
+              </>
+            ) : (
+              <>
+                <FileText className="w-4 h-4 text-amber-900" />
+                <span>Observação</span>
+              </>
+            )}
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              adicionarFormaPagamento();
+            }}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 text-sm font-semibold rounded-md transition-all shadow-2xs cursor-pointer active:scale-95 border ${
+              pagamentoSelecionado
+                ? "bg-red-50 hover:bg-red-100 text-red-700 border-red-200"
+                : "bg-gray-100 hover:bg-amber-50 text-gray-700 hover:text-amber-900 border-gray-200 hover:border-amber-200"
+            }`}
+          >
+            {pagamentoSelecionado ? (
+              <>
+                <Trash2 className="w-4 h-4 text-red-600" />
+                <span>Pagamento</span>
+              </>
+            ) : (
+              <>
+                <CreditCard className="w-4 h-4 text-amber-900" />
+                <span>Pagamento</span>
+              </>
+            )}
+          </button>
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              limparTudo();
+            }}
+            className="inline-flex items-center gap-2 px-3.5 py-2 bg-gray-100 hover:bg-amber-50 text-gray-700 hover:text-amber-900 border border-gray-200 hover:border-amber-200 text-sm font-semibold rounded-md transition-all shadow-2xs cursor-pointer active:scale-95"
+          >
+            <LucideBrushCleaning className="w-4 h-4 text-amber-900" />
+            <span>Limpar Tudo</span>
+          </button>
+        </div>
+
+        <button
+          onClick={exportarParaPDF}
+          className="inline-flex items-center gap-2 px-6 py-2.5 bg-amber-900 text-white font-medium rounded-lg shadow-sm hover:bg-amber-800 active:scale-[0.98] transition-all cursor-pointer"
+        >
+          <FileDown className="w-4 h-4" />
+          <span>Exportar para PDF</span>
+        </button>
+      </div>
       <div
         aria-hidden
         style={{
@@ -288,6 +405,7 @@ export default function App() {
           top: 0,
           left: -99999,
           width: PAGE_WIDTH,
+          padding: PAGE_PADDING,
           visibility: "hidden",
           pointerEvents: "none",
         }}
@@ -333,6 +451,12 @@ export default function App() {
             descontoPorcentagem={descontoPorcentagem}
             setDescontoPorcentagem={setDescontoPorcentagem}
             totalGeral={totalGeral}
+            observacao={observacao}
+            setObservacao={setObservacao}
+            observacaoSelecionada={observacaoSelecionada}
+            pagamento={pagamento}
+            setPagamento={setPagamento}
+            pagamentoSelecionado={pagamentoSelecionado}
           />
         </div>
         <div ref={rodapeRef}>
@@ -417,10 +541,15 @@ export default function App() {
                     descontoPorcentagem={descontoPorcentagem}
                     setDescontoPorcentagem={setDescontoPorcentagem}
                     totalGeral={totalGeral}
+                    observacao={observacao}
+                    setObservacao={setObservacao}
+                    observacaoSelecionada={observacaoSelecionada}
+                    pagamento={pagamento}
+                    setPagamento={setPagamento}
+                    pagamentoSelecionado={pagamentoSelecionado}
                   />
                 )}
               </div>
-
               <Rodape />
             </div>
           </div>

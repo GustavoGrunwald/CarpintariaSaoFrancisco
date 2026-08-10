@@ -1,5 +1,19 @@
 import { forwardRef, useLayoutEffect, useRef } from "react";
 
+interface Item {
+  id: string;
+  descricao: string;
+  quantidade: number;
+  preco: number;
+}
+
+function formatarMoeda(valor: number) {
+  return valor.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+}
+
 function focarProximoCampo(
   e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
 ) {
@@ -46,20 +60,6 @@ export function AutoResizeTextarea({
       className="w-full bg-transparent border-b border-transparent hover:border-gray-300 focus:border-amber-900 focus:bg-white p-1 outline-none resize-none overflow-hidden text-gray-800 leading-relaxed text-sm block"
     />
   );
-}
-
-interface Item {
-  id: string;
-  descricao: string;
-  quantidade: number;
-  preco: number;
-}
-
-function formatarMoeda(valor: number) {
-  return valor.toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
 }
 
 export const LinhaItem = forwardRef<
