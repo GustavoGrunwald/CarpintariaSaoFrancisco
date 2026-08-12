@@ -76,6 +76,7 @@ export function InfoCliente({
             Referência
           </span>
           <input
+            placeholder="Referência"
             onKeyDown={focarProximoCampo}
             type="text"
             value={referencia}

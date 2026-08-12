@@ -99,7 +99,9 @@ export const LinhaItem = forwardRef<
         <AutoResizeTextarea
           placeholder="Descrição do serviço/produto..."
           value={item.descricao}
-          onChange={(novoTexto) => onChange(item.id, "descricao", novoTexto)}
+          onChange={(novoTexto) =>
+            onChange(item.id, "descricao", novoTexto.target.value)
+          }
         />
       </td>
       <td className="py-3 text-center align-center px-1">

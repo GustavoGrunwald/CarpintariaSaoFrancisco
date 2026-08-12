@@ -16,6 +16,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
+import DocumentoPDF from "./pdf/DocumentoPDF";
 
 interface Item {
   id: string;
@@ -184,6 +185,9 @@ export default function App() {
 
   const [medicaoTick, setMedicaoTick] = useState(0);
 
+  const [exportando, setExportando] = useState(false);
+  const [paginasPDF, setPaginasPDF] = useState<Pagina[]>([]);
+
   useEffect(() => {
     const el = totaisRef.current;
     if (!el) return;
@@ -231,6 +235,7 @@ export default function App() {
       novasPaginas.push({ itemIds: [], comTotais: true });
     }
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPaginas((atual) =>
       paginasIguais(atual, novasPaginas) ? atual : novasPaginas,
     );
@@ -245,128 +250,73 @@ export default function App() {
   ]);
 
   const exportarParaPDF = async () => {
-    const elementos = pageRefs.current.filter(
-      (el): el is HTMLDivElement => el !== null,
-    );
-
-    if (elementos.length === 0) return;
-
     try {
+      setExportando(true);
+
+      pageRefs.current = [];
+      setPaginasPDF([]);
+    } catch (error) {
+      console.error("Erro ao iniciar exportação:", error);
+      setExportando(false);
+    }
+  };
+  const gerarPDF = async () => {
+    try {
+      const elementos = pageRefs.current.filter(
+        (el): el is HTMLDivElement => el !== null,
+      );
+
+      if (elementos.length === 0) {
+        console.error("Nenhuma página encontrada.");
+        setExportando(false);
+        return;
+      }
+
       const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
         import("html2canvas-pro"),
         import("jspdf"),
       ]);
 
       const pdf = new jsPDF("p", "mm", "a4");
+
       const pdfWidth = pdf.internal.pageSize.getWidth();
+
       const pdfHeight = pdf.internal.pageSize.getHeight();
 
       for (let i = 0; i < elementos.length; i++) {
-        const el = elementos[i];
+        const elemento = elementos[i];
 
-        const transformOriginal = el.style.transform;
+        const canvas = await html2canvas(elemento, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: "#ffffff",
+          logging: false,
+        });
 
-        // Guarda os campos originais para restaurá-los depois
-        const camposOriginais: {
-          campo: HTMLInputElement | HTMLTextAreaElement;
-          clone: HTMLDivElement;
-        }[] = [];
+        const imgData = canvas.toDataURL("image/jpeg", 0.92);
 
-        try {
-          el.style.transform = "none";
-          el.classList.add("modo-exportacao");
-
-          // ============================================
-          // TRANSFORMA INPUTS E TEXTAREAS EM TEXTO
-          // ============================================
-
-          const campos = el.querySelectorAll("input, textarea");
-
-          campos.forEach((campo) => {
-            const input = campo as HTMLInputElement | HTMLTextAreaElement;
-
-            const div = document.createElement("div");
-
-            // Pega o valor do campo
-            div.textContent = input.value || input.placeholder || "";
-
-            // Copia as propriedades visuais
-            const style = window.getComputedStyle(input);
-
-            div.style.fontFamily = style.fontFamily;
-            div.style.fontSize = style.fontSize;
-            div.style.fontWeight = style.fontWeight;
-            div.style.lineHeight = style.lineHeight;
-            div.style.color = style.color;
-            div.style.textAlign = style.textAlign;
-
-            div.style.padding = style.padding;
-            div.style.margin = style.margin;
-
-            div.style.width = style.width;
-            div.style.minWidth = style.minWidth;
-
-            // Permite quebra de linha
-            div.style.whiteSpace = "pre-wrap";
-            div.style.overflowWrap = "break-word";
-            div.style.wordBreak = "break-word";
-
-            // Mantém altura mínima
-            div.style.minHeight = style.height;
-
-            // Remove aparência de input
-            div.style.border = "none";
-            div.style.background = "transparent";
-            div.style.outline = "none";
-
-            // Mantém display
-            div.style.display = style.display;
-
-            // Guarda para restaurar depois
-            camposOriginais.push({
-              campo: input,
-              clone: div,
-            });
-
-            // Substitui temporariamente
-            input.parentNode?.replaceChild(div, input);
-          });
-
-          // Aguarda o navegador renderizar os novos elementos
-          await new Promise((resolve) =>
-            requestAnimationFrame(() => resolve(null)),
-          );
-
-          const canvas = await html2canvas(el, {
-            scale: 2,
-            useCORS: true,
-            windowHeight: el.scrollHeight,
-          });
-
-          const imgData = canvas.toDataURL("image/png");
-
-          if (i > 0) {
-            pdf.addPage();
-          }
-
-          pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
-        } finally {
-          // ============================================
-          // RESTAURA OS INPUTS/TEXTAREAS ORIGINAIS
-          // ============================================
-
-          camposOriginais.forEach(({ campo, clone }) => {
-            clone.parentNode?.replaceChild(campo, clone);
-          });
-
-          el.classList.remove("modo-exportacao");
-          el.style.transform = transformOriginal;
+        if (i > 0) {
+          pdf.addPage();
         }
+        const imgWidth = pdfWidth;
+
+        const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+        pdf.addImage(
+          imgData,
+          "JPEG",
+          0,
+          0,
+          imgWidth,
+          Math.min(imgHeight, pdfHeight),
+        );
       }
 
-      const nomeCliente = cliente ? cliente.trim() : "Cliente";
+      const nomeCliente = cliente?.trim() || "Cliente";
 
-      const nomeArquivo = `Orcamento_${nomeCliente.replace(/\s+/g, "_")}.pdf`;
+      const nomeArquivo = `Orcamento_${nomeCliente
+        .replace(/[^\w\s-]/g, "")
+        .replace(/\s+/g, "_")}.pdf`;
 
       const blob = pdf.output("blob");
 
@@ -381,14 +331,17 @@ export default function App() {
       if (navigator.canShare && navigator.canShare(shareData)) {
         try {
           await navigator.share(shareData);
+
+          setExportando(false);
+
           return;
-        } catch (erroCompartilhar) {
-          if ((erroCompartilhar as Error).name === "AbortError") {
+        } catch (erro) {
+          if (erro instanceof Error && erro.name === "AbortError") {
+            setExportando(false);
             return;
           }
         }
       }
-
       const url = URL.createObjectURL(blob);
 
       const link = document.createElement("a");
@@ -403,8 +356,12 @@ export default function App() {
       document.body.removeChild(link);
 
       URL.revokeObjectURL(url);
+
+      setExportando(false);
     } catch (error) {
       console.error("Erro ao gerar PDF:", error);
+
+      setExportando(false);
     }
   };
 
@@ -494,10 +451,11 @@ export default function App() {
 
         <button
           onClick={exportarParaPDF}
+          disabled={exportando}
           className="inline-flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-2.5 bg-amber-900 text-white text-xs sm:text-sm font-medium rounded-lg shadow-sm hover:bg-amber-800 active:scale-[0.98] transition-all cursor-pointer"
         >
           <FileDown className="w-4 h-4 shrink-0" />
-          <span>Criar PDF</span>
+          <span> {exportando ? "Gerando..." : "Criar PDF"}</span>
         </button>
       </div>
       <div
@@ -657,6 +615,20 @@ export default function App() {
           </div>
         </div>
       ))}
+      {exportando && (
+        <DocumentoPDF
+          cliente={cliente}
+          referencia={referencia}
+          descontoPorcentagem={descontoPorcentagem}
+          itens={itens}
+          paginas={paginasPDF}
+          setPaginas={setPaginasPDF}
+          pageRefs={pageRefs}
+          observacao={observacao}
+          pagamento={pagamento}
+          onReady={gerarPDF}
+        />
+      )}
     </div>
   );
 }
