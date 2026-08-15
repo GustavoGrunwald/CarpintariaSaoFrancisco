@@ -16,6 +16,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
+import DocumentoPDF from "./pdf/DocumentoPDF";
 
 interface Item {
   id: string;
@@ -184,6 +185,9 @@ export default function App() {
 
   const [medicaoTick, setMedicaoTick] = useState(0);
 
+  const [exportando, setExportando] = useState(false);
+  const [paginasPDF, setPaginasPDF] = useState<Pagina[]>([]);
+
   useEffect(() => {
     const el = totaisRef.current;
     if (!el) return;
@@ -231,6 +235,7 @@ export default function App() {
       novasPaginas.push({ itemIds: [], comTotais: true });
     }
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPaginas((atual) =>
       paginasIguais(atual, novasPaginas) ? atual : novasPaginas,
     );
@@ -245,69 +250,118 @@ export default function App() {
   ]);
 
   const exportarParaPDF = async () => {
-    const elementos = pageRefs.current.filter(
-      (el): el is HTMLDivElement => el !== null,
-    );
-    if (elementos.length === 0) return;
-
     try {
+      setExportando(true);
+
+      pageRefs.current = [];
+      setPaginasPDF([]);
+    } catch (error) {
+      console.error("Erro ao iniciar exportação:", error);
+      setExportando(false);
+    }
+  };
+  const gerarPDF = async () => {
+    try {
+      const elementos = pageRefs.current.filter(
+        (el): el is HTMLDivElement => el !== null,
+      );
+
+      if (elementos.length === 0) {
+        console.error("Nenhuma página encontrada.");
+        setExportando(false);
+        return;
+      }
+
       const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
         import("html2canvas-pro"),
         import("jspdf"),
       ]);
 
       const pdf = new jsPDF("p", "mm", "a4");
+
       const pdfWidth = pdf.internal.pageSize.getWidth();
+
       const pdfHeight = pdf.internal.pageSize.getHeight();
 
       for (let i = 0; i < elementos.length; i++) {
-        const el = elementos[i];
-        const transformOriginal = el.style.transform;
+        const elemento = elementos[i];
 
-        try {
-          el.style.transform = "none";
-          const canvas = await html2canvas(el, { scale: 2, useCORS: true });
-          const imgData = canvas.toDataURL("image/png");
+        const canvas = await html2canvas(elemento, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: "#ffffff",
+          logging: false,
+        });
 
-          if (i > 0) pdf.addPage();
-          pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
-        } finally {
-          el.style.transform = transformOriginal;
+        const imgData = canvas.toDataURL("image/jpeg", 0.92);
+
+        if (i > 0) {
+          pdf.addPage();
         }
-      }
-      const nomeCliente = cliente ? cliente.trim() : "Cliente";
+        const imgWidth = pdfWidth;
 
-      const nomeArquivo = `Orcamento_${nomeCliente.replace(/\s+/g, "_")}.pdf`;
+        const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+        pdf.addImage(
+          imgData,
+          "JPEG",
+          0,
+          0,
+          imgWidth,
+          Math.min(imgHeight, pdfHeight),
+        );
+      }
+
+      const nomeCliente = cliente?.trim() || "Cliente";
+
+      const nomeArquivo = `Orcamento_${nomeCliente
+        .replace(/[^\w\s-]/g, "")
+        .replace(/\s+/g, "_")}.pdf`;
 
       const blob = pdf.output("blob");
+
       const arquivo = new File([blob], nomeArquivo, {
         type: "application/pdf",
-        lastModified: Date.now(),
       });
 
       const shareData: ShareData = {
         files: [arquivo],
       };
+
       if (navigator.canShare && navigator.canShare(shareData)) {
         try {
           await navigator.share(shareData);
+
+          setExportando(false);
+
           return;
-        } catch (erroCompartilhar) {
-          if ((erroCompartilhar as Error).name === "AbortError") {
+        } catch (erro) {
+          if (erro instanceof Error && erro.name === "AbortError") {
+            setExportando(false);
             return;
           }
         }
       }
       const url = URL.createObjectURL(blob);
+
       const link = document.createElement("a");
+
       link.href = url;
       link.download = nomeArquivo;
+
       document.body.appendChild(link);
+
       link.click();
+
       document.body.removeChild(link);
+
       URL.revokeObjectURL(url);
+
+      setExportando(false);
     } catch (error) {
       console.error("Erro ao gerar PDF:", error);
+
+      setExportando(false);
     }
   };
 
@@ -320,33 +374,38 @@ export default function App() {
         className="flex items-center justify-between pb-4 print:hidden"
         style={{ width: PAGE_WIDTH * displayScale }}
       >
-        <div className="grid grid-cols-2 gap-2.5 w-50">
+        <div
+          className="grid grid-cols-2 gap-2"
+          style={{ width: `${Math.max(220, 260 * displayScale)}px` }}
+        >
           <button
             onClick={(e) => {
               e.stopPropagation();
               adicionarLinha();
             }}
-            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-emerald-800 hover:bg-emerald-700 text-white text-sm font-semibold rounded-md transition-all shadow-sm cursor-pointer active:scale-95"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-emerald-800 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-md transition-all shadow-sm cursor-pointer active:scale-95"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 shrink-0" />
             <span>Item</span>
           </button>
+
           <button
             onClick={(e) => {
               e.stopPropagation();
               limparTudo();
             }}
-            className="inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-red-800 hover:bg-red-700 text-white text-sm font-semibold rounded-md transition-all shadow-sm cursor-pointer active:scale-95"
+            className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-red-800 hover:bg-red-700 text-white text-xs sm:text-sm font-semibold rounded-md transition-all shadow-sm cursor-pointer active:scale-95"
           >
-            <LucideBrushCleaning className="w-4 h-4" />
+            <LucideBrushCleaning className="w-4 h-4 shrink-0" />
             <span>Limpar</span>
           </button>
+
           <button
             onClick={(e) => {
               e.stopPropagation();
               adicionarObservacao();
             }}
-            className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 text-white text-sm font-semibold rounded-md transition-all shadow-sm cursor-pointer active:scale-95 ${
+            className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-white text-xs sm:text-sm font-semibold rounded-md transition-all shadow-sm cursor-pointer active:scale-95 ${
               observacaoSelecionada
                 ? "bg-red-800 hover:bg-red-700"
                 : "bg-blue-700 hover:bg-blue-600"
@@ -354,12 +413,12 @@ export default function App() {
           >
             {observacaoSelecionada ? (
               <>
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-4 h-4 shrink-0" />
                 <span>Obs</span>
               </>
             ) : (
               <>
-                <FileText className="w-4 h-4" />
+                <FileText className="w-4 h-4 shrink-0" />
                 <span>Obs</span>
               </>
             )}
@@ -370,7 +429,7 @@ export default function App() {
               e.stopPropagation();
               adicionarFormaPagamento();
             }}
-            className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 text-white text-sm font-semibold rounded-md transition-all shadow-sm cursor-pointer active:scale-95 ${
+            className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-white text-xs sm:text-sm font-semibold rounded-md transition-all shadow-sm cursor-pointer active:scale-95 ${
               pagamentoSelecionado
                 ? "bg-red-800 hover:bg-red-700"
                 : "bg-blue-700 hover:bg-blue-600"
@@ -378,12 +437,12 @@ export default function App() {
           >
             {pagamentoSelecionado ? (
               <>
-                <Trash2 className="w-4 h-4" />
+                <Trash2 className="w-4 h-4 shrink-0" />
                 <span>Pagto</span>
               </>
             ) : (
               <>
-                <CreditCard className="w-4 h-4" />
+                <CreditCard className="w-4 h-4 shrink-0" />
                 <span>Pagto</span>
               </>
             )}
@@ -392,10 +451,11 @@ export default function App() {
 
         <button
           onClick={exportarParaPDF}
-          className="inline-flex items-center gap-2 px-6 py-2.5 bg-amber-900 text-white font-medium rounded-lg shadow-sm hover:bg-amber-800 active:scale-[0.98] transition-all cursor-pointer "
+          disabled={exportando}
+          className="inline-flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-2.5 bg-amber-900 text-white text-xs sm:text-sm font-medium rounded-lg shadow-sm hover:bg-amber-800 active:scale-[0.98] transition-all cursor-pointer"
         >
-          <FileDown className="w-4 h-4" />
-          <span>Criar PDF</span>
+          <FileDown className="w-4 h-4 shrink-0" />
+          <span> {exportando ? "Gerando..." : "Criar PDF"}</span>
         </button>
       </div>
       <div
@@ -430,7 +490,7 @@ export default function App() {
         </div>
         <table className="w-full text-left text-sm table-fixed">
           <Colunas />
-          <tbody>
+          <tbody className="">
             {itens.map((item) => (
               <LinhaItem
                 key={item.id}
@@ -555,6 +615,20 @@ export default function App() {
           </div>
         </div>
       ))}
+      {exportando && (
+        <DocumentoPDF
+          cliente={cliente}
+          referencia={referencia}
+          descontoPorcentagem={descontoPorcentagem}
+          itens={itens}
+          paginas={paginasPDF}
+          setPaginas={setPaginasPDF}
+          pageRefs={pageRefs}
+          observacao={observacao}
+          pagamento={pagamento}
+          onReady={gerarPDF}
+        />
+      )}
     </div>
   );
 }

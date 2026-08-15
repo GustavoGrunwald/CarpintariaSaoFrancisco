@@ -15,20 +15,21 @@ function formatarMoeda(valor: number) {
 }
 
 function focarProximoCampo(
-  e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
+  e: React.KeyboardEvent<HTMLInputElement | HTMLDivElement>,
 ) {
   if (e.key !== "Enter" || e.shiftKey) return;
   e.preventDefault();
 
   const campos = Array.from(
-    document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
-      "input, textarea",
+    document.querySelectorAll<HTMLInputElement | HTMLDivElement>(
+      "input, [contenteditable='true']",
     ),
   ).filter((el) => !el.closest('[aria-hidden="true"]'));
 
   const indiceAtual = campos.indexOf(e.currentTarget);
   const proximo = campos[indiceAtual + 1];
   proximo?.focus();
+
   if (proximo instanceof HTMLInputElement) proximo.select();
 }
 
@@ -42,20 +43,28 @@ export function AutoResizeTextarea({
   placeholder?: string;
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  useLayoutEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-      textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+
+  const ajustarAltura = () => {
+    const el = textareaRef.current;
+    if (el) {
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight}px`;
     }
+  };
+
+  useLayoutEffect(() => {
+    ajustarAltura();
   }, [value]);
 
   return (
     <textarea
       ref={textareaRef}
-      onKeyDown={focarProximoCampo}
       rows={1}
-      value={value}
-      onChange={onChange}
+      value={value || ""}
+      onChange={(e) => {
+        onChange(e);
+        ajustarAltura();
+      }}
       placeholder={placeholder}
       className="w-full bg-transparent border-b border-transparent hover:border-gray-300 focus:border-amber-900 focus:bg-white p-1 outline-none resize-none overflow-hidden text-gray-800 leading-relaxed text-sm block"
     />
@@ -84,16 +93,18 @@ export const LinhaItem = forwardRef<
         e.stopPropagation();
         onSelect();
       }}
-      className={`group transition ${selecionada ? "bg-amber-50" : "hover:bg-amber-50"}`}
+      className={`group transition ${selecionada ? "bg-amber-50" : "hover:bg-amber-50"} align-center`}
     >
-      <td className="py-3 pr-3 align-middle overflow-hidden">
+      <td className="py-3 pr-3 align-center">
         <AutoResizeTextarea
           placeholder="Descrição do serviço/produto..."
           value={item.descricao}
-          onChange={(e) => onChange(item.id, "descricao", e.target.value)}
+          onChange={(novoTexto) =>
+            onChange(item.id, "descricao", novoTexto.target.value)
+          }
         />
       </td>
-      <td className="py-3 text-center align-middle px-1">
+      <td className="py-3 text-center align-center px-1">
         <input
           onKeyDown={focarProximoCampo}
           type="number"
@@ -106,9 +117,10 @@ export const LinhaItem = forwardRef<
           className="w-full min-w-0 text-center bg-transparent border-b border-transparent hover:border-gray-300 focus:border-amber-900 focus:bg-white p-1 rounded outline-none"
         />
       </td>
-      <td className="py-3 text-right align-middle px-1">
-        <div className="inline-flex items-center justify-end border-b border-transparent hover:border-gray-300 focus-within:border-amber-900 focus-within:bg-white rounded p-1 transition">
-          <span className="text-sm font-medium text-gray-800 mr-1 select-none">
+
+      <td className="py-3 text-right">
+        <div className="inline-flex items-center border-b border-transparent hover:border-gray-300 focus-within:border-amber-900 focus-within:bg-white rounded transition">
+          <span className="text-sm font-medium text-gray-800 mr-0.5 select-none">
             R$
           </span>
           <input
@@ -119,16 +131,17 @@ export const LinhaItem = forwardRef<
             value={item.preco || ""}
             onChange={(e) => onChange(item.id, "preco", e.target.value)}
             style={{
-              width: `${Math.max((String(item.preco) || "").length, 1)}ch`,
+              width: `${Math.max((String(item.preco) || "").length, 4)}ch`,
             }}
             className="bg-transparent outline-none p-0 border-none font-medium text-gray-800 text-left"
           />
         </div>
       </td>
-      <td className="py-3 text-right font-medium text-gray-800 align-middle overflow-hidden text-ellipsis whitespace-nowrap">
+
+      <td className="py-3 text-right font-medium text-gray-800 align-center overflow-hidden text-ellipsis whitespace-nowrap">
         {formatarMoeda(totalItem)}
       </td>
-      <td className="py-3 text-center align-middle print:hidden">
+      <td className="py-3 text-center align-center print:hidden">
         <button
           onClick={(e) => {
             e.stopPropagation();
