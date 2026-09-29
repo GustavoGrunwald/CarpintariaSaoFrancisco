@@ -1,26 +1,56 @@
 # Orçamento — Carpintaria São Francisco
 
-Aplicação web para criar, editar e exportar orçamentos em PDF, no formato A4, direto do navegador — sem depender de planilhas ou modelos prontos no Word.
+Aplicação web para criar, editar e exportar orçamentos em PDF (A4) direto do navegador, com histórico de orçamentos salvo em banco de dados.
 
-# Funcionalidades
+## Funcionalidades
 
-Edição inline: cliente, referência, data, itens (descrição, quantidade, preço) e desconto são editados diretamente no próprio layout do orçamento — o que você vê é o que vai para o PDF.
-Paginação automática: conforme itens são adicionados, o conteúdo é distribuído automaticamente em páginas no formato A4. A altura de cada linha é medida em tempo real, então nenhuma linha ou texto é cortado ao meio entre páginas.
-Preview fiel ao PDF: cada "folha" exibida na tela tem exatamente a proporção de uma página A4 (210×297mm), com indicação visual de "Página X de Y" entre elas.
-Responsivo (desktop e celular): a largura da página se adapta ao tamanho da tela automaticamente, mantendo a proporção do papel. Em telas de toque, tocar em uma linha da tabela revela o botão de remover (✕); em desktop, isso também funciona via hover.
-Exportação em PDF: gera um arquivo .pdf com uma imagem por página (sem cortes, sem distorção), nomeado automaticamente como Orcamento\_<nome-do-cliente>.pdf.
-Dados salvos no navegador: cliente, referência, desconto e itens ficam salvos automaticamente no localStorage do navegador. Se a página for recarregada ou fechada, os dados continuam lá ao abrir de novo.
+- **Edição no próprio layout**: cliente, referência, itens (descrição, quantidade, preço), desconto, forma de pagamento e observações são editados direto na folha. O que aparece na tela é exatamente o que vai para o PDF.
+- **Paginação automática e exata**: as quebras de página são calculadas uma única vez e usadas tanto na tela quanto no PDF. Por isso o número de páginas é sempre o mesmo nos dois. Nada é cortado: descrições ou observações maiores que uma página continuam na página seguinte.
+- **Exportação em PDF**: uma imagem por página A4, nomeada `Orcamento_<cliente>.pdf`. No celular abre o menu de compartilhar; no computador, baixa o arquivo.
+- **Histórico**: o ícone de menu (☰) abre a barra lateral com os orçamentos agrupados por cliente, com busca por nome e o botão **Novo orçamento**. Um orçamento entra no histórico quando o PDF é baixado. Ao abrir um orçamento do histórico e baixar de novo, o registro é atualizado.
+- **Rascunho local**: o orçamento em edição fica salvo no navegador (localStorage) e não se perde ao recarregar a página.
+- Preços aceitam o formato brasileiro (`1.250,75`). Enter avança para o próximo campo e Shift+Enter quebra linha na descrição e nas observações.
 
-# Tecnologias
+## Tecnologias
 
-React + TypeScript
-Vite (build/dev server)
-Tailwind CSS (estilização)
-html2canvas-pro (captura das páginas como imagem)
-jsPDF (montagem do arquivo PDF)
+React 19 + TypeScript, Vite, Tailwind CSS 4, snapDOM + jsPDF (PDF), Prisma 7 + PostgreSQL (Supabase), funções serverless da Vercel (`/api`).
 
-⚙️ Detalhes técnicos de implementação
-Cálculo de páginas: uma árvore de medição invisível (fora da tela) renderiza os mesmos blocos do orçamento para medir, via useLayoutEffect, a altura real de cabeçalho, tabela e cada linha de item. Com essas medidas, o app decide onde cada página deve terminar, evitando que uma linha fique cortada entre duas páginas.
-Exportação: cada página visível é capturada individualmente com html2canvas e adicionada como uma página separada no PDF via jsPDF, garantindo que o corte de página no PDF seja sempre exatamente igual ao que aparece na tela.
-Responsividade: a largura da página (pageWidth) é recalculada com base em window.innerWidth e reage a eventos de resize, mantendo sempre a proporção A4. A resolução da imagem exportada é ajustada dinamicamente para não perder nitidez em telas pequenas.
-Persistência: cliente, referência, desconto e itens são lidos do localStorage (chave orcamento-carpintaria:v1) ao carregar a página e regravados automaticamente a cada mudança, via useEffect.
+## Configuração
+
+1. `npm install` (também gera o Prisma Client).
+2. Copie `.env.example` para `.env` e preencha com as strings de conexão do Supabase (**Project Settings → Database → Connection string**):
+   - `DATABASE_URL`: *Transaction pooler* (porta 6543), usada pela API.
+   - `DIRECT_URL`: *Session pooler* ou conexão direta (porta 5432), usada nas migrações.
+3. `npm run db:deploy` cria as tabelas no Supabase (com RLS ativado, para que a API REST pública do Supabase não exponha os dados).
+4. `npm run dev` sobe o front e a API juntos em `http://localhost:5173`.
+
+### Deploy (Vercel)
+
+Configure `DATABASE_URL` nas variáveis de ambiente do projeto na Vercel. As funções em `api/` são publicadas automaticamente. Depois de alterar o `schema.prisma`, rode `npm run db:migrate` localmente e `npm run db:deploy` apontando para produção.
+
+> Não há login: quem tiver a URL do app consegue ver e editar o histórico.
+
+## Estrutura
+
+```
+api/                        Funções serverless (Prisma) — GET/POST /api/orcamentos, GET/PUT/DELETE /api/orcamentos/:id
+prisma/                     schema.prisma e migrações
+src/
+  components/documento/     Blocos do orçamento (um único conjunto, modo "edicao" ou "impressao")
+    ArvoreMedicao.tsx       Layout de impressão fora da tela, usado para medir as alturas
+    Documento.tsx           Folhas A4 (tela e PDF)
+  components/Toolbar.tsx    Botões de ação
+  components/HistoricoSidebar.tsx
+  hooks/                    useOrcamento (estado), usePaginacao, useHistorico, useDisplayScale
+  lib/paginacao.ts          Algoritmo de quebra de páginas (função pura)
+  lib/medicao.ts            Leitura das alturas do DOM
+  lib/exportarPdf.ts        Geração e entrega do PDF
+  lib/calculos.ts           Totais e formatação (compartilhado com a API)
+```
+
+### Como a paginação funciona
+
+1. `ArvoreMedicao` renderiza todo o orçamento no layout de impressão, fora da tela e sem escala.
+2. `medir()` lê a altura do cabeçalho, do cabeçalho da tabela, de cada linha, do bloco de totais e do rodapé.
+3. `paginar()` distribui o conteúdo na área útil exata da folha (altura A4 − margens − rodapé). O que não cabe vai para a próxima página; textos maiores que uma página são divididos entre palavras.
+4. As mesmas páginas são renderizadas na tela (modo edição, com escala) e, na exportação, fora da tela no modo impressão, que é o que vai para o PDF.

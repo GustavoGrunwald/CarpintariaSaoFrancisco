@@ -1,633 +1,188 @@
-import { useState, useRef, useEffect, useLayoutEffect } from "react";
-import { LinhaItem } from "./components/TableComponents";
-import {
-  BlocoTotais,
-  Cabecalho,
-  Colunas,
-  InfoCliente,
-  Rodape,
-  TabelaHead,
-} from "./components/LayoutComponents";
-import {
-  CreditCard,
-  FileDown,
-  FileText,
-  LucideBrushCleaning,
-  Plus,
-  Trash2,
-} from "lucide-react";
-import DocumentoPDF from "./pdf/DocumentoPDF";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArvoreMedicao } from "./components/documento/ArvoreMedicao";
+import { Documento } from "./components/documento/Documento";
+import { HistoricoSidebar } from "./components/HistoricoSidebar";
+import { Toolbar } from "./components/Toolbar";
+import { useDisplayScale } from "./hooks/useDisplayScale";
+import { useHistorico } from "./hooks/useHistorico";
+import { useOrcamento } from "./hooks/useOrcamento";
+import { usePaginacao } from "./hooks/usePaginacao";
+import { buscarOrcamento, excluirOrcamento, salvarOrcamento } from "./lib/api";
+import { calcularTotais } from "./lib/calculos";
+import { entregarPdf, gerarPdf, nomeArquivoPdf } from "./lib/exportarPdf";
 
-interface Item {
-  id: string;
-  descricao: string;
-  quantidade: number;
-  preco: number;
-}
+const CONFIRMAR_DESCARTE =
+  "Há alterações que ainda não foram baixadas em PDF. Deseja descartá-las?";
 
-interface Pagina {
-  itemIds: string[];
-  comTotais: boolean;
-}
-
-interface DadosSalvos {
-  cliente: string;
-  referencia: string;
-  descontoPorcentagem: number;
-  itens: Item[];
-  observacao: string;
-  pagamento: string;
-}
-
-const PAGE_WIDTH = 750;
-const PAGE_HEIGHT = Math.round((PAGE_WIDTH * 297) / 210);
-const PAGE_PADDING = 48;
-const MARGEM_SEGURANCA = PAGE_PADDING * 0.2;
-const PAGE_CONTENT_HEIGHT = PAGE_HEIGHT - PAGE_PADDING * 2.5 - MARGEM_SEGURANCA;
-function computeDisplayScale() {
-  if (typeof window === "undefined") return 1;
-  const disponivel = window.innerWidth - 32;
-  return Math.min(1, disponivel / PAGE_WIDTH);
-}
-
-const STORAGE_KEY = "orcamento-carpintaria:v1";
-
-function carregarDadosSalvos(): DadosSalvos | null {
-  try {
-    const bruto = localStorage.getItem(STORAGE_KEY);
-    return bruto ? (JSON.parse(bruto) as DadosSalvos) : null;
-  } catch {
-    return null;
-  }
-}
-
-const ITEM_INICIAL: Item = {
-  id: "1",
-  descricao: "",
-  quantidade: 1,
-  preco: 100,
-};
+const proximoQuadro = () =>
+  new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
 export default function App() {
-  const dadosSalvos = carregarDadosSalvos();
-  const [cliente, setCliente] = useState(dadosSalvos?.cliente ?? "");
-  const [referencia, setReferencia] = useState(dadosSalvos?.referencia ?? "1");
-  const [dataEmissao] = useState(new Date().toLocaleDateString("pt-BR"));
-  const [descontoPorcentagem, setDescontoPorcentagem] = useState<number>(
-    dadosSalvos?.descontoPorcentagem ?? 0,
+  const { orcamento, alterado, acoes } = useOrcamento();
+  const totais = useMemo(
+    () => calcularTotais(orcamento.itens, orcamento.descontoPorcentagem),
+    [orcamento.itens, orcamento.descontoPorcentagem],
   );
+  const { paginas, raizRef } = usePaginacao(orcamento);
+  const escala = useDisplayScale();
+  const historico = useHistorico();
+
   const [linhaSelecionada, setLinhaSelecionada] = useState<string | null>(null);
-
-  const [itens, setItens] = useState<Item[]>(
-    dadosSalvos?.itens ?? [ITEM_INICIAL],
-  );
-  const [observacao, setObservacao] = useState(dadosSalvos?.observacao ?? "");
-  const [observacaoSelecionada, setObservaçaoSelecionada] = useState(
-    observacao.length == 0 ? false : true,
-  );
-
-  const [pagamento, setPagamento] = useState(dadosSalvos?.pagamento ?? "");
-  const [pagamentoSelecionado, setPagamentoSelecionado] = useState(
-    pagamento.length == 0 ? false : true,
-  );
-
-  useEffect(() => {
-    const dados: DadosSalvos = {
-      cliente,
-      referencia,
-      descontoPorcentagem,
-      itens,
-      observacao,
-      pagamento,
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(dados));
-  }, [cliente, referencia, descontoPorcentagem, itens, observacao, pagamento]);
-
-  const [paginas, setPaginas] = useState<Pagina[]>([
-    { itemIds: ["1"], comTotais: true },
-  ]);
-
-  const [displayScale, setDisplayScale] = useState<number>(computeDisplayScale);
-  useEffect(() => {
-    const aoRedimensionar = () => setDisplayScale(computeDisplayScale());
-    window.addEventListener("resize", aoRedimensionar);
-    return () => window.removeEventListener("resize", aoRedimensionar);
-  }, []);
-
-  const headerRef = useRef<HTMLDivElement>(null);
-  const infoRef = useRef<HTMLDivElement>(null);
-  const theadRef = useRef<HTMLDivElement>(null);
-  const totaisRef = useRef<HTMLDivElement>(null);
-  const rodapeRef = useRef<HTMLDivElement>(null);
-  const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
-  const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
-
-  const atualizarItem = (
-    id: string,
-    campo: keyof Item,
-    valor: string | number,
-  ) => {
-    setItens((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, [campo]: valor } : item)),
-    );
-  };
-
-  const adicionarLinha = () => {
-    setItens((prev) => [
-      ...prev,
-      { id: crypto.randomUUID(), descricao: "", quantidade: 1, preco: 0 },
-    ]);
-  };
-
-  const adicionarObservacao = () => {
-    setObservaçaoSelecionada(!observacaoSelecionada);
-    setObservacao(!observacaoSelecionada ? "Obs" : "");
-  };
-
-  const adicionarFormaPagamento = () => {
-    setPagamentoSelecionado(!pagamentoSelecionado);
-    setPagamento(!pagamentoSelecionado ? "A combinar" : "");
-  };
-  const removerLinha = (id: string) => {
-    setItens((prev) => prev.filter((item) => item.id !== id));
-    setLinhaSelecionada((atual) => (atual === id ? null : atual));
-  };
-
-  const limparTudo = () => {
-    setItens(() => [
-      { id: crypto.randomUUID(), descricao: "", quantidade: 1, preco: 0 },
-    ]);
-    setPagamentoSelecionado(false);
-    setObservaçaoSelecionada(false);
-    setPagamento("");
-    setObservacao("");
-    setCliente("");
-  };
-
-  const subtotal = itens.reduce(
-    (acc, item) => acc + Number(item.quantidade || 0) * Number(item.preco || 0),
-    0,
-  );
-  const valorDesconto = (subtotal * descontoPorcentagem) / 100;
-  const totalGeral = subtotal - valorDesconto;
-
-  function paginasIguais(a: Pagina[], b: Pagina[]) {
-    if (a.length !== b.length) return false;
-    for (let i = 0; i < a.length; i++) {
-      if (a[i].comTotais !== b[i].comTotais) return false;
-      if (a[i].itemIds.length !== b[i].itemIds.length) return false;
-      for (let j = 0; j < a[i].itemIds.length; j++) {
-        if (a[i].itemIds[j] !== b[i].itemIds[j]) return false;
-      }
-    }
-    return true;
-  }
-
-  const [medicaoTick, setMedicaoTick] = useState(0);
-
+  const [menuAberto, setMenuAberto] = useState(false);
   const [exportando, setExportando] = useState(false);
-  const [paginasPDF, setPaginasPDF] = useState<Pagina[]>([]);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const exportacaoRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const el = totaisRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => {
-      setMedicaoTick((t) => t + 1);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+    if (!aviso) return;
+    const timer = setTimeout(() => setAviso(null), 5000);
+    return () => clearTimeout(timer);
+  }, [aviso]);
 
-  useLayoutEffect(() => {
-    const headerH = headerRef.current?.offsetHeight ?? 0;
-    const infoH = infoRef.current?.offsetHeight ?? 0;
-    const theadH = theadRef.current?.offsetHeight ?? 0;
-    const totaisH = totaisRef.current?.offsetHeight ?? 0;
-    const rodapeH = rodapeRef.current?.offsetHeight ?? 0;
+  const exportar = async () => {
+    if (exportando) return;
+    // Sai de qualquer campo em edição para a paginação ficar final.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    setExportando(true);
 
-    const espacoDisponivel = (primeiraPagina: boolean) => {
-      let base = PAGE_CONTENT_HEIGHT - rodapeH - theadH;
-      if (primeiraPagina) base -= headerH + infoH;
-      return base;
-    };
-
-    const novasPaginas: Pagina[] = [];
-    let itemIdsAtual: string[] = [];
-    let usados = 0;
-    let disponivel = espacoDisponivel(true);
-
-    for (const item of itens) {
-      const altura = rowRefs.current.get(item.id)?.offsetHeight ?? 40;
-
-      if (itemIdsAtual.length > 0 && usados + altura > disponivel) {
-        novasPaginas.push({ itemIds: itemIdsAtual, comTotais: false });
-        itemIdsAtual = [];
-        usados = 0;
-        disponivel = espacoDisponivel(false);
-      }
-
-      itemIdsAtual.push(item.id);
-      usados += altura;
-    }
-    const cabemTotais = usados + totaisH <= disponivel;
-    novasPaginas.push({ itemIds: itemIdsAtual, comTotais: cabemTotais });
-    if (!cabemTotais) {
-      novasPaginas.push({ itemIds: [], comTotais: true });
-    }
-
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPaginas((atual) =>
-      paginasIguais(atual, novasPaginas) ? atual : novasPaginas,
-    );
-  }, [
-    itens,
-    cliente,
-    referencia,
-    descontoPorcentagem,
-    observacao,
-    observacaoSelecionada,
-    medicaoTick,
-  ]);
-
-  const exportarParaPDF = async () => {
     try {
-      setExportando(true);
-
-      pageRefs.current = [];
-      setPaginasPDF([]);
-    } catch (error) {
-      console.error("Erro ao iniciar exportação:", error);
-      setExportando(false);
-    }
-  };
-  const gerarPDF = async () => {
-    try {
-      const elementos = pageRefs.current.filter(
-        (el): el is HTMLDivElement => el !== null,
+      await proximoQuadro();
+      await proximoQuadro();
+      const folhas = Array.from(
+        exportacaoRef.current?.querySelectorAll<HTMLElement>("[data-pagina]") ?? [],
       );
+      const blob = await gerarPdf(folhas);
+      const entrega = await entregarPdf(blob, nomeArquivoPdf(orcamento.cliente));
+      if (entrega === "cancelado") return;
 
-      if (elementos.length === 0) {
-        console.error("Nenhuma página encontrada.");
-        setExportando(false);
-        return;
+      try {
+        const id = await salvarOrcamento(orcamento);
+        acoes.marcarSalvo(id);
+        historico.recarregar();
+      } catch (erro) {
+        console.error("Erro ao salvar no histórico:", erro);
+        setAviso("PDF gerado, mas não foi possível salvar no histórico.");
       }
-
-      const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
-        import("html2canvas-pro"),
-        import("jspdf"),
-      ]);
-
-      const pdf = new jsPDF("p", "mm", "a4");
-
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-
-      const pdfHeight = pdf.internal.pageSize.getHeight();
-
-      for (let i = 0; i < elementos.length; i++) {
-        const elemento = elementos[i];
-
-        const canvas = await html2canvas(elemento, {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: "#ffffff",
-          logging: false,
-        });
-
-        const imgData = canvas.toDataURL("image/jpeg", 0.92);
-
-        if (i > 0) {
-          pdf.addPage();
-        }
-        const imgWidth = pdfWidth;
-
-        const imgHeight = (canvas.height * imgWidth) / canvas.width;
-
-        pdf.addImage(
-          imgData,
-          "JPEG",
-          0,
-          0,
-          imgWidth,
-          Math.min(imgHeight, pdfHeight),
-        );
-      }
-
-      const nomeCliente = cliente?.trim() || "Cliente";
-
-      const nomeArquivo = `Orcamento_${nomeCliente
-        .replace(/[^\w\s-]/g, "")
-        .replace(/\s+/g, "_")}.pdf`;
-
-      const blob = pdf.output("blob");
-
-      const arquivo = new File([blob], nomeArquivo, {
-        type: "application/pdf",
-      });
-
-      const shareData: ShareData = {
-        files: [arquivo],
-      };
-
-      if (navigator.canShare && navigator.canShare(shareData)) {
-        try {
-          await navigator.share(shareData);
-
-          setExportando(false);
-
-          return;
-        } catch (erro) {
-          if (erro instanceof Error && erro.name === "AbortError") {
-            setExportando(false);
-            return;
-          }
-        }
-      }
-      const url = URL.createObjectURL(blob);
-
-      const link = document.createElement("a");
-
-      link.href = url;
-      link.download = nomeArquivo;
-
-      document.body.appendChild(link);
-
-      link.click();
-
-      document.body.removeChild(link);
-
-      URL.revokeObjectURL(url);
-
-      setExportando(false);
-    } catch (error) {
-      console.error("Erro ao gerar PDF:", error);
-
+    } catch (erro) {
+      console.error("Erro ao gerar PDF:", erro);
+      setAviso("Não foi possível gerar o PDF. Tente novamente.");
+    } finally {
       setExportando(false);
     }
   };
+
+  const fecharMenu = useCallback(() => setMenuAberto(false), []);
+
+  const novoOrcamento = () => {
+    if (alterado && !window.confirm(CONFIRMAR_DESCARTE)) return;
+    acoes.novo(historico.proximaReferencia);
+    setLinhaSelecionada(null);
+    setMenuAberto(false);
+  };
+
+  const abrirOrcamento = async (id: string) => {
+    if (id === orcamento.id && !alterado) {
+      setMenuAberto(false);
+      return;
+    }
+    if (alterado && !window.confirm(CONFIRMAR_DESCARTE)) return;
+    try {
+      acoes.carregar(await buscarOrcamento(id));
+      setLinhaSelecionada(null);
+      setMenuAberto(false);
+    } catch (erro) {
+      console.error("Erro ao abrir orçamento:", erro);
+      setAviso("Não foi possível abrir o orçamento.");
+    }
+  };
+
+  const excluir = async (id: string) => {
+    if (!window.confirm("Excluir este orçamento do histórico?")) return;
+    try {
+      await excluirOrcamento(id);
+      historico.recarregar();
+    } catch (erro) {
+      console.error("Erro ao excluir orçamento:", erro);
+      setAviso("Não foi possível excluir o orçamento.");
+    }
+  };
+
+  const titulo = orcamento.id
+    ? `${orcamento.cliente.trim() || "Sem nome"} · Ref. ${orcamento.referencia}${
+        alterado ? " (alterado)" : ""
+      }`
+    : "Novo orçamento";
 
   return (
     <div
       className="min-h-screen bg-gray-200 p-4 sm:p-8 flex flex-col items-center"
       onClick={() => setLinhaSelecionada(null)}
     >
-      <div
-        className="flex items-center justify-between pb-4 print:hidden"
-        style={{ width: PAGE_WIDTH * displayScale }}
-      >
-        <div
-          className="grid grid-cols-2 gap-2"
-          style={{ width: `${Math.max(220, 260 * displayScale)}px` }}
-        >
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              adicionarLinha();
-            }}
-            className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-emerald-800 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-md transition-all shadow-sm cursor-pointer active:scale-95"
-          >
-            <Plus className="w-4 h-4 shrink-0" />
-            <span>Item</span>
-          </button>
+      <Toolbar
+        escala={escala}
+        titulo={titulo}
+        observacaoAtiva={orcamento.observacaoAtiva}
+        pagamentoAtivo={orcamento.pagamentoAtivo}
+        exportando={exportando}
+        onAbrirMenu={() => setMenuAberto(true)}
+        onAdicionarItem={acoes.adicionarItem}
+        onLimpar={acoes.limpar}
+        onAlternarObservacao={acoes.alternarObservacao}
+        onAlternarPagamento={acoes.alternarPagamento}
+        onExportar={exportar}
+      />
 
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              limparTudo();
-            }}
-            className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-red-800 hover:bg-red-700 text-white text-xs sm:text-sm font-semibold rounded-md transition-all shadow-sm cursor-pointer active:scale-95"
-          >
-            <LucideBrushCleaning className="w-4 h-4 shrink-0" />
-            <span>Limpar</span>
-          </button>
+      <Documento
+        modo="edicao"
+        orcamento={orcamento}
+        totais={totais}
+        paginas={paginas}
+        acoes={acoes.documento}
+        escala={escala}
+        linhaSelecionada={linhaSelecionada}
+        onSelecionarLinha={setLinhaSelecionada}
+      />
 
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              adicionarObservacao();
-            }}
-            className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-white text-xs sm:text-sm font-semibold rounded-md transition-all shadow-sm cursor-pointer active:scale-95 ${
-              observacaoSelecionada
-                ? "bg-red-800 hover:bg-red-700"
-                : "bg-blue-700 hover:bg-blue-600"
-            }`}
-          >
-            {observacaoSelecionada ? (
-              <>
-                <Trash2 className="w-4 h-4 shrink-0" />
-                <span>Obs</span>
-              </>
-            ) : (
-              <>
-                <FileText className="w-4 h-4 shrink-0" />
-                <span>Obs</span>
-              </>
-            )}
-          </button>
+      <ArvoreMedicao ref={raizRef} orcamento={orcamento} totais={totais} />
 
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              adicionarFormaPagamento();
-            }}
-            className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-white text-xs sm:text-sm font-semibold rounded-md transition-all shadow-sm cursor-pointer active:scale-95 ${
-              pagamentoSelecionado
-                ? "bg-red-800 hover:bg-red-700"
-                : "bg-blue-700 hover:bg-blue-600"
-            }`}
-          >
-            {pagamentoSelecionado ? (
-              <>
-                <Trash2 className="w-4 h-4 shrink-0" />
-                <span>Pagto</span>
-              </>
-            ) : (
-              <>
-                <CreditCard className="w-4 h-4 shrink-0" />
-                <span>Pagto</span>
-              </>
-            )}
-          </button>
-        </div>
-
-        <button
-          onClick={exportarParaPDF}
-          disabled={exportando}
-          className="inline-flex items-center gap-2 px-4 sm:px-6 py-2 sm:py-2.5 bg-amber-900 text-white text-xs sm:text-sm font-medium rounded-lg shadow-sm hover:bg-amber-800 active:scale-[0.98] transition-all cursor-pointer"
-        >
-          <FileDown className="w-4 h-4 shrink-0" />
-          <span> {exportando ? "Gerando..." : "Criar PDF"}</span>
-        </button>
-      </div>
-      <div
-        aria-hidden
-        style={{
-          position: "absolute",
-          top: 0,
-          left: -99999,
-          width: PAGE_WIDTH,
-          padding: PAGE_PADDING,
-          visibility: "hidden",
-          pointerEvents: "none",
-        }}
-      >
-        <div ref={headerRef}>
-          <Cabecalho />
-        </div>
-        <div ref={infoRef}>
-          <InfoCliente
-            cliente={cliente}
-            setCliente={setCliente}
-            referencia={referencia}
-            setReferencia={setReferencia}
-            dataEmissao={dataEmissao}
-          />
-        </div>
-        <div ref={theadRef}>
-          <table className="w-full text-left text-sm table-fixed">
-            <Colunas />
-            <TabelaHead />
-          </table>
-        </div>
-        <table className="w-full text-left text-sm table-fixed">
-          <Colunas />
-          <tbody className="">
-            {itens.map((item) => (
-              <LinhaItem
-                key={item.id}
-                item={item}
-                onChange={atualizarItem}
-                onRemove={removerLinha}
-                ref={(el) => {
-                  if (el) rowRefs.current.set(item.id, el);
-                  else rowRefs.current.delete(item.id);
-                }}
-              />
-            ))}
-          </tbody>
-        </table>
-        <div ref={totaisRef}>
-          <BlocoTotais
-            subtotal={subtotal}
-            descontoPorcentagem={descontoPorcentagem}
-            setDescontoPorcentagem={setDescontoPorcentagem}
-            totalGeral={totalGeral}
-            observacao={observacao}
-            setObservacao={setObservacao}
-            observacaoSelecionada={observacaoSelecionada}
-            pagamento={pagamento}
-            setPagamento={setPagamento}
-            pagamentoSelecionado={pagamentoSelecionado}
-          />
-        </div>
-        <div ref={rodapeRef}>
-          <Rodape />
-        </div>
-      </div>
-
-      {paginas.map((pagina, idx) => (
-        <div
-          key={idx}
-          className="mb-8 last:mb-4"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div
-            className="flex items-center gap-3 mb-2 text-xs text-gray-400 select-none print:hidden"
-            style={{ width: PAGE_WIDTH * displayScale }}
-          >
-            <span className="font-semibold">
-              Página {idx + 1}
-              {paginas.length > 1 ? ` de ${paginas.length}` : ""}
-            </span>
-            <div className="flex-1 border-t border-dashed border-gray-300" />
-          </div>
-          <div
-            style={{
-              width: PAGE_WIDTH * displayScale,
-              height: PAGE_HEIGHT * displayScale,
-              overflow: "hidden",
-            }}
-          >
-            <div
-              ref={(el) => {
-                pageRefs.current[idx] = el;
-              }}
-              style={{
-                width: PAGE_WIDTH,
-                height: PAGE_HEIGHT,
-                padding: PAGE_PADDING,
-                transform: `scale(${displayScale})`,
-                transformOrigin: "top left",
-              }}
-              className="bg-white shadow-2xl flex flex-col font-sans text-gray-800"
-            >
-              <div className="flex-1 flex flex-col overflow-hidden">
-                {idx === 0 && <Cabecalho />}
-                {idx === 0 && (
-                  <InfoCliente
-                    cliente={cliente}
-                    setCliente={setCliente}
-                    referencia={referencia}
-                    setReferencia={setReferencia}
-                    dataEmissao={dataEmissao}
-                  />
-                )}
-
-                {pagina.itemIds.length > 0 && (
-                  <table className="w-full text-left text-sm table-fixed mb-2">
-                    <Colunas />
-                    <TabelaHead />
-                    <tbody className="divide-y divide-gray-100">
-                      {pagina.itemIds.map((id) => {
-                        const item = itens.find((i) => i.id === id);
-                        if (!item) return null;
-                        return (
-                          <LinhaItem
-                            key={id}
-                            item={item}
-                            onChange={atualizarItem}
-                            onRemove={removerLinha}
-                            selecionada={linhaSelecionada === id}
-                            onSelect={() => setLinhaSelecionada(id)}
-                          />
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                )}
-
-                {pagina.comTotais && (
-                  <BlocoTotais
-                    subtotal={subtotal}
-                    descontoPorcentagem={descontoPorcentagem}
-                    setDescontoPorcentagem={setDescontoPorcentagem}
-                    totalGeral={totalGeral}
-                    observacao={observacao}
-                    setObservacao={setObservacao}
-                    observacaoSelecionada={observacaoSelecionada}
-                    pagamento={pagamento}
-                    setPagamento={setPagamento}
-                    pagamentoSelecionado={pagamentoSelecionado}
-                  />
-                )}
-              </div>
-              <Rodape />
-            </div>
-          </div>
-        </div>
-      ))}
       {exportando && (
-        <DocumentoPDF
-          cliente={cliente}
-          referencia={referencia}
-          descontoPorcentagem={descontoPorcentagem}
-          itens={itens}
-          paginas={paginasPDF}
-          setPaginas={setPaginasPDF}
-          pageRefs={pageRefs}
-          observacao={observacao}
-          pagamento={pagamento}
-          onReady={gerarPDF}
-        />
+        // Folhas no layout de impressão, sem escala, fora da tela: é isso que vai para o PDF.
+        <div
+          ref={exportacaoRef}
+          aria-hidden="true"
+          style={{ position: "fixed", top: 0, left: -10000, pointerEvents: "none" }}
+        >
+          <Documento
+            modo="impressao"
+            orcamento={orcamento}
+            totais={totais}
+            paginas={paginas}
+          />
+        </div>
+      )}
+
+      <HistoricoSidebar
+        aberto={menuAberto}
+        onFechar={fecharMenu}
+        busca={historico.busca}
+        onBuscar={historico.setBusca}
+        grupos={historico.grupos}
+        carregando={historico.carregando}
+        erro={historico.erro}
+        onRecarregar={historico.recarregar}
+        orcamentoAtualId={orcamento.id}
+        onNovo={novoOrcamento}
+        onAbrir={abrirOrcamento}
+        onExcluir={excluir}
+      />
+
+      {aviso && (
+        <div
+          role="status"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] px-4 py-2 rounded-lg bg-gray-900 text-white text-sm shadow-lg print:hidden"
+        >
+          {aviso}
+        </div>
       )}
     </div>
   );

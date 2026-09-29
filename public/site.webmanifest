@@ -1,6 +1,6 @@
 {
-  "name": "MyWebSite",
-  "short_name": "MySite",
+  "name": "Orçamento — Carpintaria São Francisco",
+  "short_name": "Orçamentos",
   "icons": [
     {
       "src": "/web-app-manifest-192x192.png",

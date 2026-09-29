@@ -1,0 +1,42 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../generated/prisma"
+  runtime             = "nodejs"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Orcamento {
+  id                  String          @id @default(uuid())
+  numero              Int             @unique @default(autoincrement())
+  cliente             String
+  referencia          String
+  dataEmissao         DateTime        @db.Date
+  descontoPorcentagem Decimal         @default(0) @db.Decimal(5, 2)
+  observacao          String?
+  pagamento           String?
+  subtotal            Decimal         @db.Decimal(12, 2)
+  total               Decimal         @db.Decimal(12, 2)
+  itens               ItemOrcamento[]
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  @@index([cliente])
+  @@index([updatedAt])
+}
+
+model ItemOrcamento {
+  id          String    @id @default(uuid())
+  orcamentoId String
+  orcamento   Orcamento @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+  ordem       Int
+  descricao   String
+  quantidade  Decimal   @db.Decimal(10, 2)
+  preco       Decimal   @db.Decimal(12, 2)
+
+  @@index([orcamentoId])
+}

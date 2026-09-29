@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Ambiente / Prisma
+.env
+.env.*
+!.env.example
+generated
+.vercel
