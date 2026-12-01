@@ -1,4 +1,3 @@
-/** Handlers de edição usados pelos blocos do documento no modo "edicao". */
 export interface AcoesDocumento {
   setCliente: (valor: string) => void;
   setReferencia: (valor: string) => void;

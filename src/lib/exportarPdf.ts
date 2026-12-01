@@ -1,4 +1,3 @@
-/** Resultado da entrega do arquivo ao usuário. */
 export type Entrega = "compartilhado" | "baixado" | "cancelado";
 
 export function nomeArquivoPdf(cliente: string) {
@@ -15,7 +14,6 @@ export function nomeArquivoPdf(cliente: string) {
 const proximoQuadro = () =>
   new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
-/** Espera o React montar as páginas, as fontes e as imagens ficarem prontas. */
 async function aguardarRenderizacao(paginas: HTMLElement[]) {
   await proximoQuadro();
   await proximoQuadro();
@@ -24,7 +22,6 @@ async function aguardarRenderizacao(paginas: HTMLElement[]) {
   await Promise.all(imagens.map((img) => img.decode().catch(() => undefined)));
 }
 
-/** Captura cada folha (já paginada e sem escala) como uma página A4 do PDF. */
 export async function gerarPdf(paginas: HTMLElement[]): Promise<Blob> {
   if (paginas.length === 0) throw new Error("Nenhuma página para exportar.");
 
@@ -61,7 +58,6 @@ export async function gerarPdf(paginas: HTMLElement[]): Promise<Blob> {
   return pdf.output("blob");
 }
 
-/** Compartilha no celular (share sheet) ou baixa o arquivo no computador. */
 export async function entregarPdf(blob: Blob, nomeArquivo: string): Promise<Entrega> {
   const arquivo = new File([blob], nomeArquivo, { type: "application/pdf" });
   const dispositivoToque = window.matchMedia?.("(pointer: coarse)").matches;
@@ -72,7 +68,6 @@ export async function entregarPdf(blob: Blob, nomeArquivo: string): Promise<Entr
       return "compartilhado";
     } catch (erro) {
       if (erro instanceof Error && erro.name === "AbortError") return "cancelado";
-      // Outros erros (ex.: ativação do usuário expirou): cai para o download.
     }
   }
 

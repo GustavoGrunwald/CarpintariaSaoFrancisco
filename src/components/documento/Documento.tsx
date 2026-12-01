@@ -14,13 +14,11 @@ interface DocumentoProps {
   totais: Totais;
   paginas: Pagina[];
   acoes?: AcoesDocumento;
-  /** Só na tela: escala visual da folha. */
   escala?: number;
   linhaSelecionada?: string | null;
   onSelecionarLinha?: (id: string) => void;
 }
 
-/** As folhas A4 do orçamento. O mesmo componente é usado na tela (edição) e no PDF (impressão). */
 export function Documento({
   modo,
   orcamento,

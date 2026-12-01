@@ -5,9 +5,14 @@ import { HistoricoSidebar } from "./components/HistoricoSidebar";
 import { Toolbar } from "./components/Toolbar";
 import { useDisplayScale } from "./hooks/useDisplayScale";
 import { useHistorico } from "./hooks/useHistorico";
-import { useOrcamento } from "./hooks/useOrcamento";
+import { apagarRascunho, useOrcamento } from "./hooks/useOrcamento";
 import { usePaginacao } from "./hooks/usePaginacao";
-import { buscarOrcamento, excluirOrcamento, salvarOrcamento } from "./lib/api";
+import {
+  buscarOrcamento,
+  encerrarSessao,
+  excluirOrcamento,
+  salvarOrcamento,
+} from "./lib/api";
 import { calcularTotais } from "./lib/calculos";
 import { entregarPdf, gerarPdf, nomeArquivoPdf } from "./lib/exportarPdf";
 
@@ -17,7 +22,7 @@ const CONFIRMAR_DESCARTE =
 const proximoQuadro = () =>
   new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
-export default function App() {
+export default function App({ onSair }: { onSair: () => void }) {
   const { orcamento, alterado, acoes } = useOrcamento();
   const totais = useMemo(
     () => calcularTotais(orcamento.itens, orcamento.descontoPorcentagem),
@@ -41,7 +46,6 @@ export default function App() {
 
   const exportar = async () => {
     if (exportando) return;
-    // Sai de qualquer campo em edição para a paginação ficar final.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setExportando(true);
 
@@ -107,6 +111,18 @@ export default function App() {
     }
   };
 
+  const sair = async () => {
+    if (alterado && !window.confirm(CONFIRMAR_DESCARTE)) return;
+    try {
+      await encerrarSessao();
+      apagarRascunho();
+      onSair();
+    } catch (erro) {
+      console.error("Erro ao sair:", erro);
+      setAviso("Não foi possível sair. Tente novamente.");
+    }
+  };
+
   const titulo = orcamento.id
     ? `${orcamento.cliente.trim() || "Sem nome"} · Ref. ${orcamento.referencia}${
         alterado ? " (alterado)" : ""
@@ -146,7 +162,6 @@ export default function App() {
       <ArvoreMedicao ref={raizRef} orcamento={orcamento} totais={totais} />
 
       {exportando && (
-        // Folhas no layout de impressão, sem escala, fora da tela: é isso que vai para o PDF.
         <div
           ref={exportacaoRef}
           aria-hidden="true"
@@ -174,6 +189,7 @@ export default function App() {
         onNovo={novoOrcamento}
         onAbrir={abrirOrcamento}
         onExcluir={excluir}
+        onSair={sair}
       />
 
       {aviso && (

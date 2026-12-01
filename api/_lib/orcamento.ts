@@ -3,6 +3,8 @@ import { z } from "zod";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { calcularTotais } from "../../src/lib/calculos.js";
 
+export const idSchema = z.uuid();
+
 export const orcamentoSchema = z.object({
   cliente: z.string().trim().max(300),
   referencia: z.string().trim().max(100),
@@ -24,7 +26,6 @@ export const orcamentoSchema = z.object({
 
 export type OrcamentoEntrada = z.infer<typeof orcamentoSchema>;
 
-/** Campos do orçamento para o Prisma; os totais são sempre recalculados no servidor. */
 export function dadosOrcamento(entrada: OrcamentoEntrada) {
   const totais = calcularTotais(entrada.itens, entrada.descontoPorcentagem);
   return {
@@ -99,7 +100,6 @@ export function erroInterno(res: VercelResponse, erro: unknown) {
   return res.status(500).json({ erro: "Erro interno do servidor." });
 }
 
-/** Registro não encontrado (update/delete em id inexistente). */
 export function naoEncontrado(erro: unknown) {
   return (erro as { code?: string })?.code === "P2025";
 }

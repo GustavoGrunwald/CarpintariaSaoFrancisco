@@ -1,4 +1,3 @@
-/** Enter avança para o próximo campo editável (Shift+Enter quebra linha nos campos multilinha). */
 export function focarProximoCampo(e: React.KeyboardEvent<HTMLElement>) {
   if (e.key !== "Enter" || e.shiftKey) return;
   e.preventDefault();

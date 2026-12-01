@@ -1,10 +1,5 @@
 import { useRef } from "react";
 
-/**
- * Edição de um trecho [inicio, fim) de um texto que pode estar dividido entre páginas.
- * A faixa é capturada no foco e atualizada a cada digitação, então a edição continua
- * correta mesmo se a repaginação mover os cortes enquanto o usuário digita.
- */
 export function useFaixaEditavel(
   inicio: number,
   fim: number,

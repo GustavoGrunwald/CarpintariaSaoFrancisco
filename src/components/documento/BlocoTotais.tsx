@@ -17,17 +17,11 @@ interface BlocoTotaisProps {
   pagamentoAtivo: boolean;
   observacao: string;
   observacaoAtiva: boolean;
-  /** Mostra a parte de pagamento + totais. */
   mostrarResumo: boolean;
-  /** Trecho das observações exibido nesta página (null = não exibe). */
   trechoObservacao: (Trecho & { dividida: boolean }) | null;
   acoes?: AcoesDocumento;
 }
 
-/**
- * Totais + observações. As duas partes podem ficar em páginas diferentes
- * (e as observações podem continuar em várias páginas) sem mudar a marcação do PDF.
- */
 export function BlocoTotais({
   modo,
   totais,
@@ -52,7 +46,6 @@ export function BlocoTotais({
       {mostrarResumo && (
         <div data-bloco="resumo" className="flex items-center justify-center mb-2">
           <div className="flex flex-row items-baseline mr-4 pr-4 gap-1 justify-center w-full min-w-0">
-            {/* Só aparece (na tela e no PDF) quando o carpinteiro ativa a forma de pagamento. */}
             <p className="text-xs font-bold text-amber-950 uppercase whitespace-nowrap">
               {pagamentoAtivo && "Forma de Pagamento:"}
             </p>
@@ -100,7 +93,6 @@ export function BlocoTotais({
         </div>
       )}
 
-      {/* A paginação só gera trecho de observações quando o carpinteiro as ativa. */}
       {trechoObservacao && (
         <div data-bloco="observacao" className="mr-4 w-[70%] pr-4">
           {!trechoObservacao.continuacao && (

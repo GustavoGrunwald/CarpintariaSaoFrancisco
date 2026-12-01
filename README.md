@@ -22,18 +22,33 @@ React 19 + TypeScript, Vite, Tailwind CSS 4, snapDOM + jsPDF (PDF), Prisma 7 + P
    - `DATABASE_URL`: *Transaction pooler* (porta 6543), usada pela API.
    - `DIRECT_URL`: *Session pooler* ou conexão direta (porta 5432), usada nas migrações.
 3. `npm run db:deploy` cria as tabelas no Supabase (com RLS ativado, para que a API REST pública do Supabase não exponha os dados).
-4. `npm run dev` sobe o front e a API juntos em `http://localhost:5173`.
+4. `npm run login:configurar` cria o usuário e a senha (veja [Login](#login)).
+5. `npm run dev` sobe o front e a API juntos em `http://localhost:5173`.
 
 ### Deploy (Vercel)
 
-Configure `DATABASE_URL` nas variáveis de ambiente do projeto na Vercel. As funções em `api/` são publicadas automaticamente. Depois de alterar o `schema.prisma`, rode `npm run db:migrate` localmente e `npm run db:deploy` apontando para produção.
+Configure `DATABASE_URL`, `LOGIN_USUARIO`, `LOGIN_SENHA_HASH` e `SESSAO_CHAVE` nas variáveis de ambiente do projeto na Vercel (somente em *Production*) **antes** de publicar: sem as variáveis de login, a API fica bloqueada e ninguém consegue entrar. As funções em `api/` são publicadas automaticamente. Depois de alterar o `schema.prisma`, rode `npm run db:migrate` localmente e `npm run db:deploy` apontando para produção.
 
-> Não há login: quem tiver a URL do app consegue ver e editar o histórico.
+### Login
+
+A empresa usa um único usuário e senha. A API exige login antes de consultar o banco, e a senha não é guardada: só o hash (scrypt) fica nas variáveis de ambiente.
+
+1. Rode `npm run login:configurar` e escolha o usuário e a senha. O comando salva `LOGIN_USUARIO`, `LOGIN_SENHA_HASH` e `SESSAO_CHAVE` no `.env`.
+2. Copie essas três variáveis para a Vercel, sem as aspas, e publique.
+
+A sessão dura 400 dias, em um cookie assinado `HttpOnly`, e o prazo recomeça sempre que o app é aberto. Para trocar a senha, repita os passos: todos os aparelhos precisarão entrar de novo. O botão **Sair**, na barra lateral, encerra a sessão no aparelho e apaga o rascunho local.
+
+São permitidas 5 tentativas por IP a cada 15 minutos. Como esse contador fica na memória de cada instância da função, crie também na Vercel (**Firewall**) uma regra de *rate limit* para `/api/sessao`.
+
+## Licença
+
+Código disponível apenas para visualização. Todos os direitos reservados. Veja [LICENSE](LICENSE).
 
 ## Estrutura
 
 ```
-api/                        Funções serverless (Prisma) — GET/POST /api/orcamentos, GET/PUT/DELETE /api/orcamentos/:id
+api/                        Funções serverless (Prisma) — GET/POST /api/orcamentos, GET/PUT/DELETE /api/orcamentos/:id, GET/POST/DELETE /api/sessao
+scripts/                    Configuração do login
 prisma/                     schema.prisma e migrações
 src/
   components/documento/     Blocos do orçamento (um único conjunto, modo "edicao" ou "impressao")

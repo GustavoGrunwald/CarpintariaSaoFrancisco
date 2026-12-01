@@ -1,4 +1,3 @@
-// Sem imports: este módulo também é usado pelas funções da API (/api).
 
 export interface Totais {
   subtotal: number;
@@ -29,7 +28,6 @@ export function formatarNumero(valor: number) {
   return valor.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 }
 
-/** Converte texto no formato brasileiro ("1.234,50", "R$ 10,5", "12") para número. */
 export function parseNumeroBR(texto: string): number {
   const limpo = texto.replace(/[R$\s]/g, "");
   if (!limpo) return 0;

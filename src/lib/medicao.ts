@@ -11,7 +11,6 @@ const exigir = <T extends Element>(raiz: Element, seletor: string) => {
   return el;
 };
 
-/** Lê as alturas da ArvoreMedicao. */
 export function medir(raiz: HTMLElement): Medidas {
   const conteudo = exigir(raiz, '[data-medir="conteudo"]');
   const tabela = exigir<HTMLTableElement>(raiz, '[data-medir="tabela"]');
@@ -32,7 +31,6 @@ export function medir(raiz: HTMLElement): Medidas {
   const retResumo = resumo.getBoundingClientRect();
   const retObs = observacao.getBoundingClientRect();
 
-  // Cada linha real tem borda inferior (divide-y); a sonda é a última e não tem.
   const bordaLinha = 1;
 
   const alturaLinha = new Map<string, number>();

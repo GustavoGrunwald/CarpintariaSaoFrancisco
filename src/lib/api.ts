@@ -12,12 +12,38 @@ interface OrcamentoApi {
   itens: { id: string; descricao: string; quantidade: number; preco: number }[];
 }
 
+export const EVENTO_SESSAO_EXPIRADA = "sessao-expirada";
+
+export type ResultadoLogin = "ok" | "invalido" | "bloqueado";
+
+export async function entrar(usuario: string, senha: string): Promise<ResultadoLogin> {
+  const resposta = await fetch("/api/sessao", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ usuario, senha }),
+  });
+  if (resposta.status === 401) return "invalido";
+  if (resposta.status === 429) return "bloqueado";
+  if (!resposta.ok) throw new Error(`Erro ${resposta.status} ao entrar`);
+  return "ok";
+}
+
+export async function verificarSessao(): Promise<boolean> {
+  const { autenticado } = await requisitar<{ autenticado: boolean }>("/api/sessao");
+  return autenticado;
+}
+
+export function encerrarSessao() {
+  return requisitar<void>("/api/sessao", { method: "DELETE" });
+}
+
 async function requisitar<T>(url: string, init?: RequestInit): Promise<T> {
   const resposta = await fetch(url, {
     ...init,
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
   if (!resposta.ok) {
+    if (resposta.status === 401) window.dispatchEvent(new Event(EVENTO_SESSAO_EXPIRADA));
     const erro = new Error(`Erro ${resposta.status} em ${url}`) as Error & {
       status?: number;
     };
@@ -69,7 +95,6 @@ function paraPayload(o: Orcamento) {
   };
 }
 
-/** Cria (POST) ou atualiza (PUT) o orçamento. Retorna o id salvo. */
 export async function salvarOrcamento(o: Orcamento): Promise<string> {
   const body = JSON.stringify(paraPayload(o));
   if (o.id) {
@@ -80,7 +105,6 @@ export async function salvarOrcamento(o: Orcamento): Promise<string> {
       });
       return salvo.id;
     } catch (erro) {
-      // Excluído do histórico enquanto estava aberto: cria de novo.
       if ((erro as { status?: number }).status !== 404) throw erro;
     }
   }

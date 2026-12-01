@@ -6,6 +6,15 @@ import type { AcoesDocumento } from "../components/documento/acoes";
 const STORAGE_KEY = "orcamento-carpintaria:v2";
 const STORAGE_KEY_V1 = "orcamento-carpintaria:v1";
 
+export function apagarRascunho() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY_V1);
+  } catch {
+    return;
+  }
+}
+
 const novoItem = (): Item => ({
   id: crypto.randomUUID(),
   descricao: "",
@@ -30,7 +39,6 @@ export function orcamentoVazio(referencia = "1"): Orcamento {
 
 interface Estado {
   orcamento: Orcamento;
-  /** Há alterações ainda não baixadas/salvas no histórico. */
   alterado: boolean;
 }
 
@@ -93,7 +101,6 @@ function editar(orcamento: Orcamento, acao: Acao): Orcamento {
         ? { ...orcamento, pagamentoAtivo: false, pagamento: "" }
         : { ...orcamento, pagamentoAtivo: true, pagamento: "A combinar" };
     case "limpar":
-      // Mantém referência/desconto/data; vira um orçamento novo (não sobrescreve o histórico).
       return {
         ...orcamentoVazio(orcamento.referencia),
         descontoPorcentagem: orcamento.descontoPorcentagem,
@@ -117,7 +124,6 @@ function carregarRascunho(): Estado {
     const v2 = localStorage.getItem(STORAGE_KEY);
     if (v2) return JSON.parse(v2) as Estado;
 
-    // Migra o rascunho do formato antigo.
     const v1 = localStorage.getItem(STORAGE_KEY_V1);
     if (v1) {
       const antigo = JSON.parse(v1);
@@ -141,7 +147,7 @@ function carregarRascunho(): Estado {
       return { orcamento, alterado: true };
     }
   } catch {
-    // Rascunho corrompido: começa do zero.
+    return { orcamento: orcamentoVazio(), alterado: false };
   }
   return { orcamento: orcamentoVazio(), alterado: false };
 }
@@ -153,7 +159,7 @@ export function useOrcamento() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
     } catch {
-      // Sem acesso ao storage (modo privado): segue só em memória.
+      return;
     }
   }, [estado]);
 

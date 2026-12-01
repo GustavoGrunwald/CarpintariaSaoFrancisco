@@ -37,7 +37,6 @@ export function TabelaHead() {
 interface LinhaItemProps {
   modo: ModoDocumento;
   item: Item;
-  /** Trecho da descrição exibido nesta linha (a descrição pode continuar em outra página). */
   inicio?: number;
   fim?: number;
   continuacao?: boolean;
@@ -140,7 +139,6 @@ export function LinhaItem({
         {!continuacao && formatarMoeda(totalItem(item))}
 
         {edicao && !continuacao && (
-          // Fica na margem direita da folha, fora do fluxo: não altera as colunas.
           <button
             type="button"
             onClick={(e) => {

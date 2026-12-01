@@ -7,7 +7,6 @@ export interface GrupoCliente {
   orcamentos: ResumoOrcamento[];
 }
 
-/** Histórico de orçamentos salvos, com busca por cliente (debounce) e agrupamento. */
 export function useHistorico() {
   const [busca, setBusca] = useState("");
   const [orcamentos, setOrcamentos] = useState<ResumoOrcamento[]>([]);
@@ -53,7 +52,6 @@ export function useHistorico() {
     }));
   }, [orcamentos]);
 
-  /** Próxima referência numérica sugerida para um orçamento novo. */
   const proximaReferencia = useMemo(() => {
     const numeros = orcamentos
       .map((o) => Number(o.referencia))

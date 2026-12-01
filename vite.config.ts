@@ -2,10 +2,6 @@ import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
-/**
- * Em desenvolvimento, serve as funções de /api (as mesmas usadas na Vercel)
- * pelo próprio servidor do Vite: `npm run dev` já sobe front + API.
- */
 function apiLocal(): Plugin {
   return {
     name: "api-local",
@@ -59,7 +55,6 @@ function apiLocal(): Plugin {
   };
 }
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss(), apiLocal()],
   build: {

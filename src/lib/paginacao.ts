@@ -1,37 +1,22 @@
 import { MARGEM_SEGURANCA } from "../constants/pagina";
 import type { Orcamento, Pagina } from "../types/orcamento";
 
-/** Alturas (px) medidas no layout de impressão. */
 export interface Medidas {
-  /** Altura útil do conteúdo de uma página (folha − padding − rodapé). */
   areaConteudo: number;
-  /** Cabeçalho + informações do cliente (só na 1ª página). */
   topoPrimeiraPagina: number;
-  /** Cabeçalho da tabela + margem após a tabela (em cada página com itens). */
   cabecalhoTabela: number;
-  /** Altura de cada linha de item, por id. */
   alturaLinha: Map<string, number>;
-  /** Bloco de pagamento + totais (com margem). */
   resumo: number;
-  /** Espaço entre o resumo e as observações quando estão na mesma página. */
   gapObservacao: number;
-  /** Mede uma linha de item contendo apenas este trecho de descrição. */
   medirLinha: (texto: string) => number;
-  /** Mede o bloco de observações contendo apenas este trecho. */
   medirObservacao: (texto: string) => number;
 }
 
 interface Corte {
-  /** Fim (exclusivo) do trecho que cabe. */
   fim: number;
-  /** Início do próximo trecho (pula os espaços do ponto de corte). */
   proximo: number;
 }
 
-/**
- * Maior trecho de `texto` a partir de `inicio` cuja altura cabe em `alturaMax`.
- * Corta entre palavras; se nem a primeira palavra couber, corta a palavra.
- */
 export function cortarTexto(
   texto: string,
   inicio: number,
@@ -52,7 +37,6 @@ export function cortarTexto(
   }
   if (finsDePalavra.length === 0) return null;
 
-  // Busca binária pela maior quantidade de palavras que cabe.
   let lo = 0;
   let hi = finsDePalavra.length - 1;
   let melhor = -1;
@@ -70,7 +54,6 @@ export function cortarTexto(
     return { fim, proximo: pularEspacos(fim) };
   }
 
-  // Palavra única maior que o espaço: corta por caractere.
   let cLo = pularEspacos(inicio) + 1;
   let cHi = finsDePalavra[0] - 1;
   let melhorChar = -1;
@@ -91,11 +74,6 @@ const novaPagina = (): Pagina => ({ linhas: [], resumo: false, observacao: null 
 const temConteudo = (p: Pagina) =>
   p.linhas.length > 0 || p.resumo || p.observacao !== null;
 
-/**
- * Distribui itens, resumo e observações em páginas A4.
- * Nada é cortado: o que não cabe vai para a próxima página e textos maiores
- * que uma página inteira são divididos entre páginas.
- */
 export function paginar(orcamento: Orcamento, m: Medidas): Pagina[] {
   const capacidade = m.areaConteudo - MARGEM_SEGURANCA;
   const paginas: Pagina[] = [];
@@ -108,7 +86,6 @@ export function paginar(orcamento: Orcamento, m: Medidas): Pagina[] {
     usado = 0;
   };
 
-  // Itens
   for (const item of orcamento.itens) {
     const texto = item.descricao;
     let inicio = 0;
@@ -142,7 +119,6 @@ export function paginar(orcamento: Orcamento, m: Medidas): Pagina[] {
           fechar();
           continue;
         }
-        // Nem um caractere cabe numa página vazia (não deve ocorrer): mantém inteiro.
         atual.linhas.push({ ...linha, fim: texto.length });
         usado += extra + altura;
         break;
@@ -157,12 +133,10 @@ export function paginar(orcamento: Orcamento, m: Medidas): Pagina[] {
     }
   }
 
-  // Resumo (pagamento + totais)
   if (usado + m.resumo > capacidade && temConteudo(atual)) fechar();
   atual.resumo = true;
   usado += m.resumo;
 
-  // Observações (só entram na página quando ativadas)
   if (!orcamento.observacaoAtiva) {
     paginas.push(atual);
     return paginas;

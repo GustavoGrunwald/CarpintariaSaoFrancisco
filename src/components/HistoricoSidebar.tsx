@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import {
   FolderOpen,
   LoaderCircle,
+  LogOut,
   Plus,
   Search,
   Trash2,
@@ -23,6 +24,7 @@ interface HistoricoSidebarProps {
   onNovo: () => void;
   onAbrir: (id: string) => void;
   onExcluir: (id: string) => void;
+  onSair: () => void;
 }
 
 export function HistoricoSidebar({
@@ -38,6 +40,7 @@ export function HistoricoSidebar({
   onNovo,
   onAbrir,
   onExcluir,
+  onSair,
 }: HistoricoSidebarProps) {
   useEffect(() => {
     if (!aberto) return;
@@ -171,6 +174,17 @@ export function HistoricoSidebar({
               </section>
             ))
           )}
+        </div>
+
+        <div className="p-2 border-t border-gray-200">
+          <button
+            type="button"
+            onClick={onSair}
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-sm text-gray-600 hover:bg-gray-100 rounded-lg transition cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            Sair
+          </button>
         </div>
       </aside>
     </div>

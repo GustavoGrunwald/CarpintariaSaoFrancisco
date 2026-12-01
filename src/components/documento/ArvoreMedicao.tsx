@@ -7,12 +7,6 @@ import { Rodape } from "./Rodape";
 import { Colunas, LinhaItem, TabelaHead } from "./TabelaItens";
 
 
-/**
- * Renderiza, fora da tela e sem escala, todo o orçamento no layout de impressão
- * em fluxo contínuo. `usePaginacao` mede estes elementos para decidir as quebras.
- * Campos vazios recebem um espaço para medir como uma linha (o que coincide com o
- * placeholder da tela e nunca subestima a altura do PDF).
- */
 export function ArvoreMedicao({
   orcamento,
   totais,

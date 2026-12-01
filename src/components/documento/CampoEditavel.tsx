@@ -9,33 +9,24 @@ const SUPORTA_PLAINTEXT = (() => {
   return el.contentEditable === "plaintext-only";
 })();
 
-// Só estados visuais (fundo/ring): nada que altere o tamanho da caixa,
-// para que a tela tenha exatamente o mesmo layout do PDF.
 const CLASSES_EDICAO =
   "outline-none cursor-text rounded-sm hover:bg-amber-50 focus:bg-amber-50 focus:ring-1 focus:ring-amber-900/40";
 
 interface CampoEditavelProps {
   modo: ModoDocumento;
   valor: string;
-  /** Classes do PDF — são as mesmas nos dois modos. */
   className: string;
   onChange?: (texto: string) => void;
   onFocus?: () => void;
   onBlur?: () => void;
   placeholder?: string;
   multilinha?: boolean;
-  /** Seleciona todo o conteúdo ao focar (campos numéricos). */
   selecionarAoFocar?: boolean;
   inputMode?: React.HTMLAttributes<HTMLDivElement>["inputMode"];
   desabilitado?: boolean;
-  /** Pausa a repaginação enquanto este campo estiver em foco. */
   pausarPaginacao?: boolean;
 }
 
-/**
- * Renderiza o mesmo `div` do PDF. No modo edição ele vira `contentEditable`,
- * garantindo que a altura/quebra de linha na tela seja idêntica à do PDF.
- */
 export function CampoEditavel(props: CampoEditavelProps) {
   if (props.modo === "impressao" || !props.onChange) {
     return <div className={props.className}>{props.valor}</div>;
@@ -62,7 +53,6 @@ function Editavel({
   useLayoutEffect(() => {
     valorRef.current = valor;
     const el = ref.current;
-    // Não reescreve o texto enquanto o usuário digita (preserva o cursor).
     if (!el || document.activeElement === el) return;
     if (el.textContent !== valor) el.textContent = valor;
   }, [valor]);

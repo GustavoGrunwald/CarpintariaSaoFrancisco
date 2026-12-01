@@ -6,7 +6,6 @@ function calcularEscala() {
   return Math.min(1, (window.innerWidth - 32) / PAGE_WIDTH);
 }
 
-/** Escala da folha na tela para caber em telas estreitas (não afeta o PDF). */
 export function useDisplayScale() {
   const [escala, setEscala] = useState(calcularEscala);
 

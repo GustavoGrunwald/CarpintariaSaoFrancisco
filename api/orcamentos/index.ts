@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { protegido } from "../_lib/acesso.js";
 import { prisma } from "../_lib/prisma.js";
 import {
   dadosItens,
@@ -11,11 +12,10 @@ import {
   serializarResumo,
 } from "../_lib/orcamento.js";
 
-/** GET /api/orcamentos?busca=  → histórico  |  POST /api/orcamentos → cria */
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     if (req.method === "GET") {
-      const busca = typeof req.query.busca === "string" ? req.query.busca.trim() : "";
+      const busca = typeof req.query.busca === "string" ? req.query.busca.trim().slice(0, 300) : "";
       const orcamentos = await prisma.orcamento.findMany({
         where: busca ? { cliente: { contains: busca, mode: "insensitive" } } : undefined,
         orderBy: { updatedAt: "desc" },
@@ -28,7 +28,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.method === "POST") {
       const entrada = orcamentoSchema.safeParse(req.body);
       if (!entrada.success) {
-        return res.status(400).json({ erro: "Dados inválidos.", detalhes: entrada.error.issues });
+        return res.status(400).json({ erro: "Dados inválidos." });
       }
       const criado = await prisma.orcamento.create({
         data: {
@@ -46,3 +46,5 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return erroInterno(res, erro);
   }
 }
+
+export default protegido(handler);

@@ -1,6 +1,7 @@
 {
   "name": "carpintariasaofrancisco",
   "private": true,
+  "license": "UNLICENSED",
   "version": "0.0.0",
   "type": "module",
   "scripts": {
@@ -9,6 +10,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "postinstall": "prisma generate",
+    "login:configurar": "node scripts/configurar-login.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
